@@ -8,14 +8,26 @@ import { join } from 'node:path';
 import type { RepoSizes } from '../domain/monitoring.ts';
 import type { Repo } from '../domain/repo.ts';
 
+/**
+ * A file with more than one hard link, identified by device and inode. Its bytes
+ * are on disk once, however many paths reach it.
+ */
+export interface SharedFile {
+  readonly id: string;
+  readonly bytes: number;
+}
+
 /** Totals for one directory tree. */
 export interface TreeMeasure {
+  /** Bytes on disk for the tree: each inode counts once inside the tree. */
   readonly bytes: number;
   readonly files: number;
   readonly errorCount: number;
   readonly skippedLinkCount: number;
   /** Newest file mtime in epoch milliseconds; null when the tree holds no files. */
   readonly latestMtimeMs: number | null;
+  /** Distinct multi-link inodes in the tree, so sibling trees can avoid counting them twice. */
+  readonly sharedFiles: readonly SharedFile[];
 }
 
 /** Metadata directories that belong to the repository, not to its working tree. */
@@ -27,6 +39,8 @@ interface Accumulator {
   errorCount: number;
   skippedLinkCount: number;
   latestMtimeMs: number | null;
+  readonly sharedFiles: SharedFile[];
+  readonly sharedIds: Set<string>;
 }
 
 async function statFiles(
@@ -48,8 +62,17 @@ async function statFiles(
       accumulator.errorCount += 1;
       continue;
     }
-    accumulator.bytes += info.size;
     accumulator.files += 1;
+    if (info.nlink > 1) {
+      const id = `${info.dev}:${info.ino}`;
+      if (!accumulator.sharedIds.has(id)) {
+        accumulator.sharedIds.add(id);
+        accumulator.sharedFiles.push({ id, bytes: info.size });
+        accumulator.bytes += info.size;
+      }
+    } else {
+      accumulator.bytes += info.size;
+    }
     if (accumulator.latestMtimeMs === null || info.mtimeMs > accumulator.latestMtimeMs) {
       accumulator.latestMtimeMs = info.mtimeMs;
     }
@@ -72,6 +95,8 @@ export async function measureTree(
     errorCount: 0,
     skippedLinkCount: 0,
     latestMtimeMs: null,
+    sharedFiles: [],
+    sharedIds: new Set(),
   };
   const pending: string[] = [root];
   for (let directory = pending.pop(); directory !== undefined; directory = pending.pop()) {
@@ -101,7 +126,35 @@ export async function measureTree(
     }
     await statFiles(directory, files, accumulator);
   }
-  return { ...accumulator };
+  return {
+    bytes: accumulator.bytes,
+    files: accumulator.files,
+    errorCount: accumulator.errorCount,
+    skippedLinkCount: accumulator.skippedLinkCount,
+    latestMtimeMs: accumulator.latestMtimeMs,
+    sharedFiles: accumulator.sharedFiles,
+  };
+}
+
+/**
+ * Bytes each tree adds when the trees are summed the way du sums them: an
+ * inode reached from several trees is counted in the first tree that holds it.
+ * Input and output are in the same order, so the first tree in a list owns the
+ * shared bytes. Summing the raw bytes instead double-counts hard links.
+ */
+export function bytesNotCountedBefore(trees: readonly TreeMeasure[]): number[] {
+  const seen = new Set<string>();
+  return trees.map((tree) => {
+    let bytes = tree.bytes;
+    for (const shared of tree.sharedFiles) {
+      if (seen.has(shared.id)) {
+        bytes -= shared.bytes;
+      } else {
+        seen.add(shared.id);
+      }
+    }
+    return bytes;
+  });
 }
 
 /**

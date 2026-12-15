@@ -88,7 +88,12 @@ export function isTreeMeasure(value: unknown): value is TreeMeasure {
     typeof value.files === 'number' &&
     typeof value.errorCount === 'number' &&
     typeof value.skippedLinkCount === 'number' &&
-    isNumberOrNull(value.latestMtimeMs)
+    isNumberOrNull(value.latestMtimeMs) &&
+    Array.isArray(value.sharedFiles) &&
+    value.sharedFiles.every(
+      (file: unknown) =>
+        isFields(file) && typeof file.id === 'string' && typeof file.bytes === 'number',
+    )
   );
 }
 

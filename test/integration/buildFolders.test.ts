@@ -3,9 +3,15 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { findBuildFolders } from '../../src/monitoring/buildFolders.ts';
-import { measureTree } from '../../src/monitoring/sizes.ts';
-import { buildMonitoringTree, EXPECTED_BUILD_FOLDERS } from '../fixtures/monitoring.ts';
+import { findBuildFolders, withoutNested } from '../../src/monitoring/buildFolders.ts';
+import { Monitor } from '../../src/monitoring/monitor.ts';
+import { bytesNotCountedBefore, measureTree } from '../../src/monitoring/sizes.ts';
+import { JsonCache } from '../../src/storage/cache.ts';
+import {
+  buildMonitoringTree,
+  buildSharedLinkTree,
+  EXPECTED_BUILD_FOLDERS,
+} from '../fixtures/monitoring.ts';
 
 const NEVER_ABORTED = new AbortController().signal;
 
@@ -147,5 +153,60 @@ describe('measureTree', () => {
     const measure = await measureTree(empty, NEVER_ABORTED);
     expect(measure.files).toBe(0);
     expect(measure.latestMtimeMs).toBeNull();
+  });
+});
+
+describe('hard links shared between build folders', () => {
+  let root: string;
+  let cacheDir: string;
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'lazyfag-shared-'));
+    cacheDir = await mkdtemp(join(tmpdir(), 'lazyfag-shared-cache-'));
+    await buildSharedLinkTree(root);
+  });
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+    await rm(cacheDir, { recursive: true, force: true });
+  });
+
+  test('the raw per-folder sum double-counts the linked file, the deduped sum does not', async () => {
+    const search = await findBuildFolders(
+      root,
+      { maxDepth: 0, includeWeakInSourceDirectory: false },
+      NEVER_ABORTED,
+    );
+    const measures = await Promise.all(
+      search.candidates.map((candidate) => measureTree(candidate.path, NEVER_ABORTED)),
+    );
+    // Each folder is correct alone, so their plain sum is the double count.
+    expect(measures.reduce((sum, measure) => sum + measure.bytes, 0)).toBe(2300);
+    expect(bytesNotCountedBefore(measures).reduce((sum, bytes) => sum + bytes, 0)).toBe(1300);
+  });
+
+  test('the monitor total counts the linked file once', async () => {
+    const monitor = new Monitor({
+      root,
+      maxDepth: 6,
+      identity: { emails: [], githubLogins: [] },
+      cache: new JsonCache(cacheDir),
+    });
+    await monitor.load({ root, repos: [], groups: [], warnings: [] });
+    await monitor.scheduleStale();
+    await monitor.idle();
+    const records = monitor.buildView().records;
+    expect(records.map((record) => relative(root, record.path)).sort()).toEqual([
+      'shared-a/node_modules',
+      'shared-b/node_modules',
+    ]);
+    expect(records.reduce((sum, record) => sum + record.sizeBytes, 0)).toBe(1300);
+  });
+
+  test('a candidate nested inside another is dropped from the list', () => {
+    const outer = { path: '/w/app/node_modules', name: 'node_modules', kind: 'Node' };
+    const inner = { path: '/w/app/node_modules/pkg/target', name: 'target', kind: 'Cargo' };
+    const sibling = { path: '/w/app-two/target', name: 'target', kind: 'Cargo' };
+    expect(withoutNested([inner, outer, sibling])).toEqual([outer, sibling]);
   });
 });

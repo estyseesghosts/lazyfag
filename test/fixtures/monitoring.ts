@@ -1,5 +1,5 @@
 /** Build trees and sized files for the monitoring tests. Sizes are exact so totals can be asserted. */
-import { mkdir, rm, symlink } from 'node:fs/promises';
+import { link, mkdir, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** Relative paths of the build folders the walker must report. */
@@ -45,4 +45,25 @@ export async function buildMonitoringTree(root: string): Promise<void> {
   await mkdir(join(root, 'tree-link'), { recursive: true });
   await symlink(join(root, 'tree-node', 'node_modules'), join(root, 'tree-link', 'node_modules'));
   await symlink(root, join(root, 'tree-link', 'loop'));
+}
+
+/**
+ * Two build folders that share one hard-linked file, as a package cache links
+ * into several projects. Each folder alone holds the linked file, so summing
+ * the folders counts it twice; du counts it once. Exact totals:
+ * - shared-a/node_modules: 100 bytes of its own plus the 1000-byte linked file
+ * - shared-b/node_modules: 200 bytes of its own plus the same linked file
+ * Unique bytes across both: 1300. Raw sum: 2300.
+ */
+export async function buildSharedLinkTree(root: string): Promise<void> {
+  await rm(root, { recursive: true, force: true });
+  await mkdir(root, { recursive: true });
+  await writeSized(join(root, 'shared-a', 'node_modules', 'own.js'), 100);
+  await writeSized(join(root, 'shared-a', 'node_modules', 'pkg', 'shared.js'), 1000);
+  await writeSized(join(root, 'shared-b', 'node_modules', 'own.js'), 200);
+  await mkdir(join(root, 'shared-b', 'node_modules', 'pkg'), { recursive: true });
+  await link(
+    join(root, 'shared-a', 'node_modules', 'pkg', 'shared.js'),
+    join(root, 'shared-b', 'node_modules', 'pkg', 'shared.js'),
+  );
 }

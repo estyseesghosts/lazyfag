@@ -5,7 +5,7 @@
  */
 import type { Dirent } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { classifyBuildFolder, isBuildNameCandidate } from '../domain/buildFolder.ts';
 
 /** Directory names that are never searched, matching the script. */
@@ -127,4 +127,22 @@ export async function findBuildFolders(
     }
   }
   return { candidates, errorCount, skippedLinkCount };
+}
+
+/**
+ * Drops every candidate that sits inside another candidate, so a build tree is
+ * counted once, inside its outermost folder. The walk already stops at a build
+ * folder, so this only guards the sums against a listing that nests them.
+ * Input order is kept.
+ */
+export function withoutNested(candidates: readonly BuildFolderCandidate[]): BuildFolderCandidate[] {
+  const kept: string[] = [];
+  const byDepth = [...candidates].sort((a, b) => a.path.length - b.path.length);
+  for (const candidate of byDepth) {
+    if (!kept.some((parent) => candidate.path.startsWith(`${parent}${sep}`))) {
+      kept.push(candidate.path);
+    }
+  }
+  const keptPaths = new Set(kept);
+  return candidates.filter((candidate) => keptPaths.has(candidate.path));
 }

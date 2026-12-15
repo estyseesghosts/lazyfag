@@ -21,7 +21,7 @@ import type {
 import type { Repo, RepoGroup } from '../domain/repo.ts';
 import type { JsonCache } from '../storage/cache.ts';
 import { readRepoActivity } from './activity.ts';
-import { type BuildFolderCandidate, findBuildFolders } from './buildFolders.ts';
+import { type BuildFolderCandidate, findBuildFolders, withoutNested } from './buildFolders.ts';
 import {
   type BuildSnapshot,
   cachedRecord,
@@ -32,7 +32,7 @@ import {
   isWorktreeList,
 } from './guards.ts';
 import { type JobContext, type JobEvent, JobScheduler, type SubmitOutcome } from './scheduler.ts';
-import { measureTree, readRepoSizes, type TreeMeasure } from './sizes.ts';
+import { bytesNotCountedBefore, measureTree, readRepoSizes, type TreeMeasure } from './sizes.ts';
 import { readRepoWorktrees } from './worktrees.ts';
 
 /** Repository figures that the monitor computes per repository. */
@@ -447,14 +447,20 @@ export class Monitor {
       { maxDepth: 0, includeWeakInSourceDirectory: false },
       context.signal,
     );
-    const records: BuildFolderRecord[] = [];
-    for (const [index, candidate] of search.candidates.entries()) {
+    const sized: { record: BuildFolderRecord; measure: TreeMeasure }[] = [];
+    for (const [index, candidate] of withoutNested(search.candidates).entries()) {
       context.progress(`sized ${index} of ${search.candidates.length} build folders`);
-      records.push(await this.sizeBuildFolder(candidate, context.signal));
+      sized.push(await this.sizeBuildFolder(candidate, context.signal));
     }
     if (context.signal.aborted) {
       return;
     }
+    // Hard links shared by two build folders are counted once, as du counts them.
+    const owned = bytesNotCountedBefore(sized.map((entry) => entry.measure));
+    const records = sized.map((entry, index) => ({
+      ...entry.record,
+      sizeBytes: owned[index] ?? entry.record.sizeBytes,
+    }));
     const value: BuildSnapshot = {
       records,
       searchErrors: search.errorCount,
@@ -473,7 +479,7 @@ export class Monitor {
   private async sizeBuildFolder(
     candidate: BuildFolderCandidate,
     signal: AbortSignal,
-  ): Promise<BuildFolderRecord> {
+  ): Promise<{ record: BuildFolderRecord; measure: TreeMeasure }> {
     const fingerprint = await fingerprintPaths([candidate.path]);
     const key = buildSizeCacheKey(candidate.path);
     const cached = await this.options.cache.get(key, cachedRecord(isTreeMeasure));
@@ -489,14 +495,17 @@ export class Monitor {
       await this.persist(key, { fingerprint, computedAt: this.now(), value: measure });
     }
     return {
-      path: candidate.path,
-      name: candidate.name,
-      kind: candidate.kind,
-      sizeBytes: measure.bytes,
-      fileCount: measure.files,
-      latestMtimeMs: measure.latestMtimeMs,
-      errorCount: measure.errorCount,
-      skippedLinkCount: measure.skippedLinkCount,
+      record: {
+        path: candidate.path,
+        name: candidate.name,
+        kind: candidate.kind,
+        sizeBytes: measure.bytes,
+        fileCount: measure.files,
+        latestMtimeMs: measure.latestMtimeMs,
+        errorCount: measure.errorCount,
+        skippedLinkCount: measure.skippedLinkCount,
+      },
+      measure,
     };
   }
 
