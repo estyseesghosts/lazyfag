@@ -20,6 +20,8 @@ export interface CommandOptions {
   readonly cwd?: string;
   readonly timeoutMs?: number;
   readonly maxOutputBytes?: number;
+  /** Aborting kills the command, or prevents it from starting if it has not yet. */
+  readonly signal?: AbortSignal;
 }
 
 /** Result of one spawned command. */
@@ -29,6 +31,8 @@ export interface CommandResult {
   readonly stdout: string;
   readonly stderr: string;
   readonly timedOut: boolean;
+  /** True when the caller's signal aborted the command. */
+  readonly cancelled: boolean;
   readonly truncated: boolean;
 }
 
@@ -306,16 +310,40 @@ async function readCapped(
   return { text: new TextDecoder().decode(joined), truncated };
 }
 
+/** Reads the caller's abort state at call time; a helper so narrowing cannot pin it to false. */
+function callerAborted(options: CommandOptions): boolean {
+  return options.signal?.aborted === true;
+}
+
 async function spawnCommand(
   argv: readonly string[],
   options: CommandOptions,
 ): Promise<CommandResult> {
+  if (callerAborted(options)) {
+    return cancelledResult();
+  }
   await semaphore.acquire();
   try {
+    // The caller may have aborted while this call waited for a slot.
+    if (callerAborted(options)) {
+      return cancelledResult();
+    }
     return await spawnUnlocked(argv, options);
   } finally {
     semaphore.release();
   }
+}
+
+function cancelledResult(): CommandResult {
+  return {
+    ok: false,
+    exitCode: null,
+    stdout: '',
+    stderr: '',
+    timedOut: false,
+    cancelled: true,
+    truncated: false,
+  };
 }
 
 async function spawnUnlocked(
@@ -325,9 +353,17 @@ async function spawnUnlocked(
   const timeoutMs = options.timeoutMs ?? DEFAULT_LIMITS.timeoutMs;
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_LIMITS.maxOutputBytes;
   const controller = new AbortController();
+  let timedOut = false;
+  let cancelled = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     controller.abort();
   }, timeoutMs);
+  const onCallerAbort = (): void => {
+    cancelled = true;
+    controller.abort();
+  };
+  options.signal?.addEventListener('abort', onCallerAbort, { once: true });
   let proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>;
   try {
     proc = Bun.spawn({
@@ -341,25 +377,31 @@ async function spawnUnlocked(
     });
   } catch (error) {
     clearTimeout(timer);
+    options.signal?.removeEventListener('abort', onCallerAbort);
     throw error;
   }
   const onOverflow = (): void => {
     proc.kill('SIGKILL');
   };
-  const [stdout, stderr, exitCode] = await Promise.all([
-    readCapped(proc.stdout, maxOutputBytes, onOverflow),
-    readCapped(proc.stderr, maxOutputBytes, onOverflow),
-    proc.exited,
-  ]);
-  clearTimeout(timer);
-  return {
-    ok: exitCode === 0,
-    exitCode,
-    stdout: stdout.text,
-    stderr: stderr.text,
-    timedOut: controller.signal.aborted,
-    truncated: stdout.truncated || stderr.truncated,
-  };
+  try {
+    const [stdout, stderr, exitCode] = await Promise.all([
+      readCapped(proc.stdout, maxOutputBytes, onOverflow),
+      readCapped(proc.stderr, maxOutputBytes, onOverflow),
+      proc.exited,
+    ]);
+    return {
+      ok: exitCode === 0,
+      exitCode,
+      stdout: stdout.text,
+      stderr: stderr.text,
+      timedOut,
+      cancelled,
+      truncated: stdout.truncated || stderr.truncated,
+    };
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener('abort', onCallerAbort);
+  }
 }
 
 /** Runs an allowlisted read-only git command against an explicit repository. */

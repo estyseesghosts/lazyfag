@@ -52,3 +52,32 @@ describe('runJjRead', () => {
     });
   }
 });
+
+describe('cancellation', () => {
+  test('an aborted signal prevents the command from starting', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const result = await runGitRead(TARGET, ['version'], { signal: controller.signal });
+    expect(result.cancelled).toBe(true);
+    expect(result.ok).toBe(false);
+    expect(result.stdout).toBe('');
+    expect(result.timedOut).toBe(false);
+  });
+
+  test('aborting while the call waits for a slot cancels it without running', async () => {
+    const controller = new AbortController();
+    const pending = runGitRead(TARGET, ['version'], { signal: controller.signal });
+    controller.abort();
+    const result = await pending;
+    expect(result.cancelled).toBe(true);
+    expect(result.stdout).toBe('');
+  });
+
+  test('a command that completes is not reported as cancelled', async () => {
+    const controller = new AbortController();
+    const result = await runGitRead(TARGET, ['version'], { signal: controller.signal });
+    expect(result.ok).toBe(true);
+    expect(result.cancelled).toBe(false);
+    expect(result.timedOut).toBe(false);
+  });
+});
