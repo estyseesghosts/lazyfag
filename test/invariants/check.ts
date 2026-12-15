@@ -41,6 +41,7 @@ const ALLOWED_LAYER_EDGES: Readonly<Record<string, ReadonlySet<string>>> = {
   vcs: new Set(['domain', 'vcs']),
   discovery: new Set(['domain', 'vcs', 'discovery']),
   ownership: new Set(['domain', 'vcs', 'storage', 'discovery', 'ownership']),
+  monitoring: new Set(['domain', 'vcs', 'discovery', 'ownership', 'storage', 'monitoring']),
   storage: new Set(['domain', 'storage']),
   github: new Set(['domain', 'storage', 'github']),
   server: new Set([
@@ -120,6 +121,13 @@ function checkImports(
         path: file.path,
         rule: 'spawn',
         detail: 'child_process may only be imported by src/vcs/exec.ts',
+      });
+    }
+    if (fromLayer === 'domain' && (modulePath.startsWith('node:') || modulePath === 'bun')) {
+      findings.push({
+        path: file.path,
+        rule: 'pure',
+        detail: `domain is pure and must not import ${modulePath}`,
       });
     }
     if (!modulePath.startsWith('.')) {

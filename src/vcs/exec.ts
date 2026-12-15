@@ -429,3 +429,22 @@ export async function runJjRead(
   const argv: string[] = ['jj', ...JJ_GLOBAL_ARGS, '-R', workspacePath, ...args];
   return spawnCommand(argv, options);
 }
+
+/**
+ * Returns the result when the command succeeded. Throws with the command's
+ * stderr otherwise, including when the caller cancelled it, so callers never
+ * mistake a missing answer for an empty one.
+ */
+export function requireSuccess(result: CommandResult, description: string): CommandResult {
+  if (result.cancelled) {
+    throw new Error(`${description} was cancelled`);
+  }
+  if (result.timedOut) {
+    throw new Error(`${description} timed out`);
+  }
+  if (!result.ok) {
+    const detail = result.stderr.trim();
+    throw new Error(`${description} failed${detail === '' ? '' : `: ${detail}`}`);
+  }
+  return result;
+}

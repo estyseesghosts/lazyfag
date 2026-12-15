@@ -77,3 +77,43 @@ describe('checkSources', () => {
     ).toContain('cycle');
   });
 });
+
+describe('checkSources monitoring and purity rules', () => {
+  test('accepts monitoring importing the layers below it', () => {
+    expect(
+      rulesOf([
+        {
+          path: 'src/monitoring/ok.ts',
+          text: "import { x } from '../vcs/git/read.ts';\nimport { y } from '../storage/cache.ts';\n",
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  test('catches monitoring importing the server', () => {
+    expect(
+      rulesOf([
+        { path: 'src/monitoring/bad.ts', text: "import { s } from '../server/state.ts';\n" },
+      ]),
+    ).toContain('layer');
+  });
+
+  test('catches node imports in the pure domain layer', () => {
+    expect(
+      rulesOf([
+        { path: 'src/domain/bad.ts', text: "import { readFile } from 'node:fs/promises';\n" },
+      ]),
+    ).toContain('pure');
+  });
+
+  test('catches file writes from the monitoring layer', () => {
+    expect(
+      rulesOf([
+        {
+          path: 'src/monitoring/bad.ts',
+          text: "import { writeFile } from 'node:fs/promises';\nwriteFile('a', 'b');\n",
+        },
+      ]),
+    ).toContain('fs-write');
+  });
+});
