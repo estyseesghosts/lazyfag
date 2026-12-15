@@ -1,0 +1,1849 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lazyfag: Geist Phosphor mockups (proposal)</title>
+<style>
+/* Review chrome: neutral, not part of the design. */
+body {
+  margin: 0;
+  background: #bdbdc4;
+  font-family: system-ui, sans-serif;
+  color: #1a1a1f;
+}
+.review-head {
+  padding: 24px 32px 8px;
+}
+.review-head h1 {
+  font-size: 20px;
+  margin: 0 0 6px;
+}
+.review-head p {
+  margin: 0;
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.screen-title {
+  padding: 28px 32px 0;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+.stage {
+  padding: 12px 32px 20px;
+}
+.stage-dark {
+  background: #2a2a30;
+}
+.stage-light {
+  background: #e4e4ea;
+}
+.stage-label {
+  font: 600 12px/16px system-ui, sans-serif;
+  color: #9a9aa4;
+  margin: 0 0 8px;
+}
+.stage-light .stage-label {
+  color: #5a5a64;
+}
+
+/* ---------- Geist tokens (spec 3.1 to 3.3, 4.5, 4.6, 5, 6.1, 7.1 to 7.4) ---------- */
+.geist-dark {
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --content: #000000;
+  --sidebar: #000000;
+  --inspector: #000000;
+  --floating: #000000;
+  --frame: #0c0c10;
+  --frame-scan: rgba(255, 255, 255, 0.03);
+  --structure: #34343e;
+  --control-outline: #6a6a78;
+  --control-outline-hover: #a8a8b4;
+  --floating-outline: #8a8a98;
+  --window-outline: #4a4a56;
+  --hover-fill: #16161c;
+  --pressed-fill: #1a1a20;
+  --alt-row: #0e0d11;
+  --ink: #ffffff;
+  --ink-muted: #a8a8b4;
+  --ink-dim: #7c7c88;
+  --ink-disabled: #5a5a66;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --action-from: #ff5a8d;
+  --action-to: #ff447e;
+  --action-hover-from: #ff7099;
+  --action-hover-to: #ff5a8d;
+  --action-pressed-from: #e8457a;
+  --action-pressed-to: #e0336d;
+  --action-ink: #000000;
+  --selection-from: #ff4f86;
+  --selection-to: #f23c7b;
+  --selection-ink: #000000;
+  --unfocused-outline: #6a6a78;
+  --unfocused-ink: #ffffff;
+  --inactive-outline: #34343e;
+  --inactive-ink: #a8a8b4;
+  --link: #ff6f9c;
+  --focus: #ff4f86;
+  --focus-glow: 0 0 10px rgba(255, 79, 134, 0.35);
+  --chosen-fill: #ffffff;
+  --chosen-ink: #000000;
+  --tooltip-fill: #ffffff;
+  --tooltip-ink: #000000;
+  --signal-running: #45e0a8;
+  --signal-running-text: #45e0a8;
+  --signal-paused: #ffc23d;
+  --signal-paused-text: #ffc23d;
+  --signal-failed: #ff4a3d;
+  --signal-failed-text: #ff4a3d;
+  --signal-info: #5ba0ff;
+  --signal-info-text: #5ba0ff;
+  --signal-debug: #b68cff;
+  --signal-debug-text: #b68cff;
+  --progress-fill: #ffffff;
+  --identity: #ff4f86;
+  --glow-selection: 0 0 10px rgba(255, 79, 134, 0.22);
+  --glow-action: 0 0 12px rgba(255, 79, 134, 0.28);
+  --glow-toggle: inset 0 0 10px rgba(255, 79, 134, 0.15);
+  --glow-running: 0 0 6px #45e0a8, 0 0 12px rgba(69, 224, 168, 0.4);
+  --glow-failed: 0 0 6px #ff4a3d, 0 0 12px rgba(255, 74, 61, 0.4);
+  --glow-destructive: 0 0 14px rgba(255, 74, 61, 0.35);
+  --glow-beam: 0 0 10px #ff4f86;
+  --glow-check: 0 0 6px rgba(255, 90, 141, 0.35);
+  --shadow-floating: 0 20px 50px #000000;
+  --light-ring: none;
+  --glow-or-none: var(--glow-selection);
+}
+
+.geist-light {
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --content: #ffffff;
+  --sidebar: #ffffff;
+  --inspector: #ffffff;
+  --floating: #ffffff;
+  --frame: #f1f1f4;
+  --frame-scan: rgba(0, 0, 0, 0.035);
+  --structure: #d6d6de;
+  --control-outline: #8a8a96;
+  --control-outline-hover: #55555f;
+  --floating-outline: #55555f;
+  --window-outline: #b4b4be;
+  --hover-fill: #ececf0;
+  --pressed-fill: #e2e2e8;
+  --alt-row: #f7f7f9;
+  --ink: #0a0a0e;
+  --ink-muted: #55555f;
+  --ink-dim: #6e6e7a;
+  --ink-disabled: #a0a0aa;
+  --scrim: rgba(0, 0, 0, 0.35);
+  --action-from: #ff5a8d;
+  --action-to: #ff447e;
+  --action-hover-from: #ff6e98;
+  --action-hover-to: #ff5a8d;
+  --action-pressed-from: #e8457a;
+  --action-pressed-to: #e0336d;
+  --action-ink: #000000;
+  --selection-from: #ff4f86;
+  --selection-to: #f23c7b;
+  --selection-ink: #000000;
+  --unfocused-outline: #8a8a96;
+  --unfocused-ink: #0a0a0e;
+  --inactive-outline: #d6d6de;
+  --inactive-ink: #55555f;
+  --link: #c21f5c;
+  --focus: #e0336d;
+  --focus-glow: 0 0 0 2px #e0336d;
+  --chosen-fill: #0a0a0e;
+  --chosen-ink: #ffffff;
+  --tooltip-fill: #0a0a0e;
+  --tooltip-ink: #ffffff;
+  --signal-running: #1fbf85;
+  --signal-running-text: #0b7a57;
+  --signal-paused: #f2a516;
+  --signal-paused-text: #8a5300;
+  --signal-failed: #f0402f;
+  --signal-failed-text: #c42618;
+  --signal-info: #3d84f5;
+  --signal-info-text: #1d5fd0;
+  --signal-debug: #8c5cf0;
+  --signal-debug-text: #6a3bcf;
+  --progress-fill: #0a0a0e;
+  --identity: #ff4f86;
+  --glow-selection: none;
+  --glow-action: none;
+  --glow-toggle: none;
+  --glow-running: none;
+  --glow-failed: none;
+  --glow-destructive: none;
+  --glow-beam: none;
+  --glow-check: none;
+  --shadow-floating: 0 12px 32px rgba(0, 0, 0, 0.18);
+  --light-ring: 0 0 0 1.5px rgba(0, 0, 0, 0.25);
+  --glow-or-none: none;
+}
+
+/* ---------- Components ---------- */
+.win {
+  position: relative;
+  width: 1040px;
+  height: 560px;
+  display: flex;
+  flex-direction: column;
+  background: var(--content);
+  border: 1px solid var(--window-outline);
+  font-family: var(--font-sans);
+  color: var(--ink);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.frame {
+  position: relative;
+  flex: none;
+  background-color: var(--frame);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 1px,
+    var(--frame-scan) 1px,
+    var(--frame-scan) 2px,
+    transparent 2px,
+    transparent 3px
+  );
+  border-bottom: 1px solid var(--structure);
+}
+.win.is-key .frame::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--identity);
+  box-shadow: var(--glow-beam);
+}
+.title-row {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font: 700 13px/18px var(--font-sans);
+}
+.title-row .app {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.win.is-inactive .title-row {
+  font-weight: 500;
+  color: var(--inactive-ink);
+}
+.toolbar {
+  height: 36px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+}
+.spacer {
+  flex: 1;
+}
+.tool {
+  height: 28px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12px/16px var(--font-mono);
+  white-space: nowrap;
+}
+.tool:hover {
+  background: var(--hover-fill);
+}
+.tool.is-on {
+  border-color: var(--item-color, var(--ink));
+  color: var(--item-color, var(--ink));
+  box-shadow: var(--glow-toggle);
+}
+.tool.is-disabled {
+  color: var(--ink-disabled);
+}
+.tool-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 8px;
+  background: var(--structure);
+}
+.shortcut {
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-dim);
+  margin-left: 8px;
+}
+
+.btn {
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--control-outline);
+  background: transparent;
+  color: var(--ink);
+  font: 500 12px/16px var(--font-mono);
+  white-space: nowrap;
+}
+.btn:hover {
+  border-color: var(--control-outline-hover);
+  background: var(--hover-fill);
+}
+.btn.is-default {
+  box-shadow: inset 0 0 0 1px var(--control-outline-hover);
+}
+.btn-primary {
+  border: 0;
+  background-image: linear-gradient(to right, var(--action-from), var(--action-to));
+  color: var(--action-ink);
+  font-weight: 700;
+  box-shadow: var(--glow-action);
+}
+.btn-primary:hover {
+  background-image: linear-gradient(to right, var(--action-hover-from), var(--action-hover-to));
+}
+.btn-tertiary {
+  border-color: transparent;
+}
+.btn-destructive {
+  color: var(--signal-failed-text);
+}
+.btn-destructive-confirm {
+  border: 0;
+  background: var(--signal-failed);
+  color: #000000;
+  font-weight: 700;
+  box-shadow: var(--glow-destructive);
+}
+.btn.is-disabled {
+  border-color: var(--structure);
+  background: transparent;
+  color: var(--ink-disabled);
+  box-shadow: none;
+}
+.btn-primary.is-disabled {
+  background: transparent;
+  color: var(--ink-disabled);
+  box-shadow: none;
+  border: 1px solid var(--structure);
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--control-outline);
+  box-sizing: border-box;
+  height: 28px;
+}
+.seg-item {
+  height: 100%;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+  font: 500 12px/16px var(--font-mono);
+}
+.seg-item.is-on {
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+.pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pane + .pane {
+  border-left: 1px solid var(--structure);
+}
+.pane.is-narrow {
+  flex: 0 0 300px;
+}
+.pane.is-wide {
+  flex: 2;
+}
+.pane-header {
+  flex: none;
+  height: 32px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--structure);
+  font: 700 13px/18px var(--font-sans);
+}
+.pane-header.is-focused {
+  box-shadow: inset 0 1px 0 var(--focus);
+}
+.pane-header .meta {
+  margin-left: auto;
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-dim);
+  font-weight: 400;
+}
+.pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.inspector {
+  flex: 0 0 280px;
+  display: flex;
+  flex-direction: column;
+  background: var(--inspector);
+  border-left: 1px solid var(--structure);
+}
+.inspector-body {
+  padding: 16px 12px;
+  font: 400 13px/19px var(--font-sans);
+  color: var(--ink-muted);
+}
+.inspector-body strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.source {
+  flex: 0 0 220px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  background: var(--sidebar);
+  border-right: 1px solid var(--structure);
+  overflow: hidden;
+}
+.source-heading {
+  padding: 14px 12px 4px;
+  font: 600 12px/16px var(--font-sans);
+  color: var(--ink-muted);
+}
+.source-heading.is-first {
+  padding-top: 4px;
+}
+.source-row {
+  height: 26px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 10px;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--ink);
+}
+.source-row:hover {
+  background: var(--hover-fill);
+}
+.source-row.is-selected,
+.source-row.is-selected:hover {
+  background-image: linear-gradient(to right, var(--selection-from), var(--selection-to));
+  color: var(--selection-ink);
+  font-weight: 600;
+  box-shadow: var(--glow-selection);
+}
+.source-row.is-unfocused {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--unfocused-outline);
+  color: var(--unfocused-ink);
+  font-weight: 600;
+}
+.trail {
+  margin-left: auto;
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-dim);
+}
+.source-row.is-selected .trail {
+  color: #000000;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 13px/18px var(--font-sans);
+  table-layout: fixed;
+}
+.table th {
+  height: 28px;
+  padding: 0 8px;
+  text-align: left;
+  background-color: var(--frame);
+  border-bottom: 1px solid var(--structure);
+  font: 500 11px/14px var(--font-mono);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.table td {
+  height: 26px;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.table tr:not(.is-selected):hover td {
+  background: var(--hover-fill);
+}
+.table tr.is-selected td {
+  background-image: linear-gradient(to right, var(--selection-from), var(--selection-to));
+  color: var(--selection-ink);
+  font-weight: 600;
+  box-shadow: none;
+}
+.table tr.is-selected td .dim {
+  color: #000000;
+}
+.table td.is-num,
+.table th.is-num {
+  text-align: right;
+}
+.table .mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.table .repo-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 600;
+}
+.table .path {
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-dim);
+}
+.table tr.is-selected .path {
+  color: #000000;
+}
+.indent {
+  color: var(--ink-dim);
+  font-weight: 400;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 1px solid var(--structure);
+  color: var(--ink-muted);
+  font: 500 11px/14px var(--font-mono);
+}
+.badge-count {
+  border: 0;
+  background: var(--signal-paused);
+  color: #000000;
+  font-weight: 700;
+}
+.badge-neutral {
+  border: 0;
+  background: var(--structure);
+  color: var(--ink);
+}
+.light {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.light-running {
+  background: var(--signal-running);
+  box-shadow: var(--glow-running);
+}
+.light-paused {
+  background: var(--signal-paused);
+  box-shadow: var(--light-ring);
+}
+.light-failed {
+  background: var(--signal-failed);
+  box-shadow: var(--glow-failed);
+}
+.light-idle {
+  background: transparent;
+  border: 1.5px solid var(--control-outline);
+}
+.not-scanned {
+  color: var(--ink-dim);
+}
+.verdict {
+  font: 500 12px/16px var(--font-mono);
+  color: var(--ink);
+}
+.evidence {
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-dim);
+}
+.dim {
+  color: var(--ink-dim);
+}
+.muted {
+  color: var(--ink-muted);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+
+.check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--control-outline);
+  position: relative;
+}
+.check.is-on {
+  border: 0;
+  background-image: linear-gradient(to right, var(--action-from), var(--action-to));
+  box-shadow: var(--glow-check);
+}
+.check.is-on::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border-right: 2px solid #000000;
+  border-bottom: 2px solid #000000;
+  transform: rotate(45deg);
+}
+.check.is-disabled {
+  border-color: var(--structure);
+}
+
+.field {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--control-outline);
+  background: var(--content);
+  color: var(--ink);
+  font: 400 13px/18px var(--font-mono);
+}
+.field.is-focused {
+  border-color: var(--focus);
+  box-shadow: var(--focus-glow);
+}
+.field.is-placeholder {
+  color: var(--ink-dim);
+}
+.field-area {
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--control-outline);
+  background: var(--content);
+  font: 400 13px/18px var(--font-mono);
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.field-label {
+  font: 600 13px/18px var(--font-sans);
+  margin-bottom: 4px;
+}
+.field-help {
+  font: 400 12px/17px var(--font-sans);
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+.readout {
+  margin-left: auto;
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-dim);
+}
+.readout .zero {
+  opacity: 0.4;
+}
+
+.status {
+  flex: none;
+  height: 26px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  background-color: var(--frame);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 1px,
+    var(--frame-scan) 1px,
+    var(--frame-scan) 2px,
+    transparent 2px,
+    transparent 3px
+  );
+  border-top: 1px solid var(--structure);
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-muted);
+}
+.status .seg {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-muted);
+}
+.status .seg-value {
+  color: var(--ink);
+}
+.status .seg-state {
+  height: 100%;
+  background: var(--signal-paused);
+  color: #000000;
+  font-weight: 700;
+}
+.status .seg-right {
+  margin-left: auto;
+}
+
+.diff {
+  font: 400 12px/18px var(--font-mono);
+  white-space: pre;
+  overflow: hidden;
+}
+.diff-line {
+  display: flex;
+  gap: 0;
+}
+.diff-no {
+  flex: none;
+  width: 44px;
+  padding-right: 8px;
+  text-align: right;
+  color: var(--ink-dim);
+}
+.diff-sign {
+  flex: none;
+  width: 18px;
+  text-align: center;
+  color: var(--ink-muted);
+}
+.diff-add .diff-sign {
+  color: var(--signal-running-text);
+  font-weight: 700;
+}
+.diff-del .diff-sign {
+  color: var(--signal-failed-text);
+  font-weight: 700;
+}
+.diff-hunk {
+  color: var(--ink-dim);
+  padding: 4px 0 2px;
+  background: var(--alt-row);
+}
+.diff-text {
+  flex: 1;
+  color: var(--ink);
+}
+.diff-add .diff-text,
+.diff-del .diff-text {
+  color: var(--ink);
+}
+
+.hunk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 12px;
+  font: 400 12px/16px var(--font-mono);
+  color: var(--ink-dim);
+  background: var(--alt-row);
+}
+
+.sheet-scrim {
+  position: absolute;
+  top: 68px;
+  left: 0;
+  right: 0;
+  bottom: 26px;
+  background: var(--scrim);
+}
+.sheet {
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  width: 520px;
+  margin-left: -260px;
+  box-sizing: border-box;
+  padding: 20px;
+  background: var(--floating);
+  border: 1px solid var(--floating-outline);
+  box-shadow: var(--shadow-floating);
+}
+.sheet.is-destructive {
+  border-color: var(--signal-failed);
+  box-shadow: var(--shadow-floating), var(--glow-destructive);
+}
+.sheet-message {
+  font: 700 17px/22px var(--font-sans);
+  margin: 0 0 6px;
+}
+.sheet-info {
+  font: 400 13px/19px var(--font-sans);
+  color: var(--ink-muted);
+  margin: 0 0 14px;
+}
+.command {
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--structure);
+  font: 400 12px/18px var(--font-mono);
+  color: var(--ink);
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+}
+.command-label {
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-dim);
+  margin-top: 10px;
+}
+.sheet-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.notice {
+  position: absolute;
+  right: 16px;
+  bottom: 42px;
+  width: 340px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  background: var(--floating);
+  border: 1px solid var(--floating-outline);
+  border-left: 2px solid var(--signal-running);
+  box-shadow: var(--shadow-floating);
+}
+.notice-title {
+  font: 700 13px/18px var(--font-sans);
+}
+.notice-body {
+  font: 400 12px/17px var(--font-sans);
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+.notice-action {
+  margin-top: 8px;
+  text-align: right;
+  font: 400 11px/14px var(--font-mono);
+  color: var(--link);
+}
+
+.commit-graph {
+  display: block;
+}
+.preview-subject {
+  font: 600 14px/20px var(--font-sans);
+  margin: 0 0 8px;
+}
+.preview-body {
+  font: 400 13px/19px var(--font-sans);
+  color: var(--ink-muted);
+  margin: 0;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 12px;
+}
+.row-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pad {
+  padding: 12px;
+}
+.pad-lg {
+  padding: 16px;
+}
+.form-section {
+  font: 600 12px/16px var(--font-sans);
+  color: var(--ink-muted);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--structure);
+  margin-bottom: 8px;
+}
+.search-field {
+  width: 200px;
+}
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 10px;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--ink);
+}
+.file-row:hover {
+  background: var(--hover-fill);
+}
+.file-row.is-selected {
+  background-image: linear-gradient(to right, var(--selection-from), var(--selection-to));
+  color: #000000;
+  font-weight: 600;
+  box-shadow: var(--glow-selection);
+}
+.file-row .trail {
+  margin-left: auto;
+}
+.commit-graph line {
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+}
+.commit-graph circle {
+  fill: var(--ink);
+}
+.table tr.is-selected .commit-graph line {
+  stroke: #000000;
+}
+.table tr.is-selected .commit-graph circle {
+  fill: #000000;
+}
+.btn-secondary {
+  border-color: var(--control-outline);
+}
+.row-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 13px/18px var(--font-sans);
+}
+.table tr.is-disabled td {
+  color: var(--ink-disabled);
+}
+.ref-kind {
+  font: 400 11px/14px var(--font-mono);
+  color: var(--ink-dim);
+}
+.legend-note {
+  font: 400 12px/17px var(--font-sans);
+  color: var(--ink-muted);
+  padding: 12px;
+}
+.verdict-failed {
+  color: var(--signal-failed-text);
+}
+.grow-field {
+  flex: 1;
+}
+.field-gap {
+  margin-top: 16px;
+}
+.field-area-tall {
+  height: 120px;
+}
+.sheet-buttons-left {
+  justify-content: flex-start;
+  margin-top: 16px;
+}
+.is-unfocused-row {
+  color: var(--ink);
+}
+</style>
+</head>
+<body>
+<header class="review-head">
+  <h1>lazyfag: Geist Phosphor mockups (proposal, not shipped)</h1>
+  <p>Each screen is shown in Geist Dark and Geist Light. Colours, type, radii and states come from the Geist spec tokens. Sample data is invented and uses placeholder owners. The layout follows the Apple HIG 2009 chapters cited in design.md. Nothing here is approved for implementation.</p>
+</header>
+<h2 class="screen-title">Dashboard</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Repositories <span class="app">&nbsp;&mdash; lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool">Rescan</button>
+      <span class="tool is-disabled">Measure sizes</span>
+      <span class="tool is-disabled">Build dirs</span>
+      <span class="tool-sep"></span>
+      <span class="spacer"></span>
+      <div class="field search-field is-placeholder">Filter by name</div>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Ownership</div>
+      <div class="source-row is-selected">All repositories<span class="trail">6</span></div>
+      <div class="source-row">Mine<span class="trail">3</span></div>
+      <div class="source-row">Shared<span class="trail">1</span></div>
+      <div class="source-row">Not mine<span class="trail">1</span></div>
+      <div class="source-row">Unknown<span class="trail">1</span></div>
+      <div class="source-heading">Kind</div>
+      <div class="source-row">Git<span class="trail">5</span></div>
+      <div class="source-row">Jujutsu<span class="trail">1</span></div>
+    </aside>
+    <div class="pane">
+      <div class="pane-body">
+        <table class="table">
+          <colgroup>
+            <col style="width:30%"><col style="width:19%"><col style="width:17%"><col style="width:11%"><col style="width:10%"><col style="width:13%">
+          </colgroup>
+          <thead>
+            <tr><th>Repository</th><th>Remote</th><th>Ownership</th><th class="is-num">Size</th><th class="is-num">Build dirs</th><th>Activity</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><div class="repo-name">example-tool <span class="badge">git</span></div><div class="path">~/workdir/example-tool</div></td>
+              <td class="mono">example-owner/example-tool</td>
+              <td><span class="verdict">mine</span> <span class="evidence">12 by you, 3 by others</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">4 changed files</td>
+            </tr>
+            <tr>
+              <td><span class="indent">&#9492; </span><span>example-tool-fix</span> <span class="badge">worktree</span><div class="path">~/workdir/example-tool-fix</div></td>
+              <td class="dim">local only</td>
+              <td><span class="verdict">mine</span> <span class="evidence">same repository</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">clean</td>
+            </tr>
+            <tr>
+              <td><div class="repo-name">lazyfag <span class="badge">jj</span> <span class="badge">colocated</span></div><div class="path">~/workdir/lazyfag</div></td>
+              <td class="mono">example-owner/lazyfag</td>
+              <td><span class="verdict">mine</span> <span class="evidence">48 by you</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">1 bookmark ahead</td>
+            </tr>
+            <tr>
+              <td><div class="repo-name">shared-cli <span class="badge">git</span></div><div class="path">~/workdir/shared-cli</div></td>
+              <td class="mono">example-org/shared-cli</td>
+              <td><span class="verdict">shared</span> <span class="evidence">4 by you, 9 by others</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">behind 3</td>
+            </tr>
+            <tr>
+              <td><div class="repo-name">vendored-thing <span class="badge">git</span></div><div class="path">~/workdir/vendored-thing</div></td>
+              <td class="mono">other-owner/vendored-thing</td>
+              <td><span class="verdict">not mine</span> <span class="evidence">0 by you</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">clean</td>
+            </tr>
+            <tr>
+              <td><div class="repo-name">scratch-notes <span class="badge">git</span></div><div class="path">~/workdir/scratch-notes</div></td>
+              <td class="dim">local only</td>
+              <td><span class="light light-paused"></span> <span class="verdict">unknown</span> <span class="evidence">no commits matched</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">clean</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg seg-state">1 unknown owner</span>
+    <span class="seg"><span class="seg-value">6</span> repositories</span>
+    <span class="seg">root ~/workdir</span>
+    <span class="seg seg-right">scanned 3 min ago</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Repositories <span class="app">&nbsp;&mdash; lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool">Rescan</button>
+      <span class="tool is-disabled">Measure sizes</span>
+      <span class="tool is-disabled">Build dirs</span>
+      <span class="tool-sep"></span>
+      <span class="spacer"></span>
+      <div class="field search-field is-placeholder">Filter by name</div>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Ownership</div>
+      <div class="source-row is-selected">All repositories<span class="trail">6</span></div>
+      <div class="source-row">Mine<span class="trail">3</span></div>
+      <div class="source-row">Shared<span class="trail">1</span></div>
+      <div class="source-row">Not mine<span class="trail">1</span></div>
+      <div class="source-row">Unknown<span class="trail">1</span></div>
+      <div class="source-heading">Kind</div>
+      <div class="source-row">Git<span class="trail">5</span></div>
+      <div class="source-row">Jujutsu<span class="trail">1</span></div>
+    </aside>
+    <div class="pane">
+      <div class="pane-body">
+        <table class="table">
+          <colgroup>
+            <col style="width:30%"><col style="width:19%"><col style="width:17%"><col style="width:11%"><col style="width:10%"><col style="width:13%">
+          </colgroup>
+          <thead>
+            <tr><th>Repository</th><th>Remote</th><th>Ownership</th><th class="is-num">Size</th><th class="is-num">Build dirs</th><th>Activity</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><div class="repo-name">example-tool <span class="badge">git</span></div><div class="path">~/workdir/example-tool</div></td>
+              <td class="mono">example-owner/example-tool</td>
+              <td><span class="verdict">mine</span> <span class="evidence">12 by you, 3 by others</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">4 changed files</td>
+            </tr>
+            <tr>
+              <td><span class="indent">&#9492; </span><span>example-tool-fix</span> <span class="badge">worktree</span><div class="path">~/workdir/example-tool-fix</div></td>
+              <td class="dim">local only</td>
+              <td><span class="verdict">mine</span> <span class="evidence">same repository</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">clean</td>
+            </tr>
+            <tr>
+              <td><div class="repo-name">lazyfag <span class="badge">jj</span> <span class="badge">colocated</span></div><div class="path">~/workdir/lazyfag</div></td>
+              <td class="mono">example-owner/lazyfag</td>
+              <td><span class="verdict">mine</span> <span class="evidence">48 by you</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">1 bookmark ahead</td>
+            </tr>
+            <tr>
+              <td><div class="repo-name">shared-cli <span class="badge">git</span></div><div class="path">~/workdir/shared-cli</div></td>
+              <td class="mono">example-org/shared-cli</td>
+              <td><span class="verdict">shared</span> <span class="evidence">4 by you, 9 by others</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">behind 3</td>
+            </tr>
+            <tr>
+              <td><div class="repo-name">vendored-thing <span class="badge">git</span></div><div class="path">~/workdir/vendored-thing</div></td>
+              <td class="mono">other-owner/vendored-thing</td>
+              <td><span class="verdict">not mine</span> <span class="evidence">0 by you</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">clean</td>
+            </tr>
+            <tr>
+              <td><div class="repo-name">scratch-notes <span class="badge">git</span></div><div class="path">~/workdir/scratch-notes</div></td>
+              <td class="dim">local only</td>
+              <td><span class="light light-paused"></span> <span class="verdict">unknown</span> <span class="evidence">no commits matched</span></td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="is-num not-scanned">not scanned</td>
+              <td class="dim">clean</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg seg-state">1 unknown owner</span>
+    <span class="seg"><span class="seg-value">6</span> repositories</span>
+    <span class="seg">root ~/workdir</span>
+    <span class="seg seg-right">scanned 3 min ago</span>
+  </footer>
+</section>
+</div></div>
+<h2 class="screen-title">Status</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">example-tool <span class="app">&nbsp;&mdash; lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool">Fetch</button>
+      <button class="tool">Pull</button>
+      <button class="tool">Push</button>
+      <span class="tool-sep"></span>
+      <span class="spacer"></span>
+      <button class="btn btn-primary">Commit staged<span class="shortcut">Ctrl Enter</span></button>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row is-selected">Status<span class="trail">3</span></div>
+      <div class="source-row">Log</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <div class="source-row">Worktrees<span class="trail">1</span></div>
+      <div class="source-heading">Branches</div>
+      <div class="source-row">main<span class="trail">ahead 2</span></div>
+      <div class="source-row">feature-parser<span class="trail">behind 1</span></div>
+      <div class="source-heading">Remotes</div>
+      <div class="source-row">origin<span class="trail">example-owner</span></div>
+    </aside>
+    <div class="pane is-narrow">
+      <div class="pane-header is-focused">Changes
+        <span class="seg"><span class="seg-item is-on">Unstaged 3</span><span class="seg-item">Staged 1</span></span>
+      </div>
+      <div class="pane-body">
+        <div class="file-row is-selected"><span class="check"></span>src/parser.ts<span class="trail">modified</span></div>
+        <div class="file-row"><span class="check"></span>README.md<span class="trail">modified</span></div>
+        <div class="file-row"><span class="check"></span>tests/parser.test.ts<span class="trail">new</span></div>
+      </div>
+    </div>
+    <div class="pane is-wide">
+      <div class="pane-header">src/parser.ts <span class="meta">2 hunks</span></div>
+      <div class="pane-body">
+        <div class="hunk-row"><span class="check is-on"></span>@@ -41,7 +41,9 @@ parseHeader</div>
+        <div class="diff">
+          <div class="diff-line"><span class="diff-no">41</span><span class="diff-no">41</span><span class="diff-sign"></span><span class="diff-text">export function parseHeader(line: string) {</span></div>
+          <div class="diff-line diff-del"><span class="diff-no">42</span><span class="diff-no"></span><span class="diff-sign">-</span><span class="diff-text">  const parts = line.split(":");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">42</span><span class="diff-sign">+</span><span class="diff-text">  const idx = line.indexOf(":");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">43</span><span class="diff-sign">+</span><span class="diff-text">  if (idx &lt; 0) return null;</span></div>
+          <div class="diff-line"><span class="diff-no">43</span><span class="diff-no">44</span><span class="diff-sign"></span><span class="diff-text">  return { name: line.slice(0, idx), value: line.slice(idx + 1) };</span></div>
+          <div class="diff-line"><span class="diff-no">44</span><span class="diff-no">45</span><span class="diff-sign"></span><span class="diff-text">}</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notice">
+    <div class="notice-title">Staged 1 hunk in src/parser.ts</div>
+    <div class="notice-body">Nothing was committed. The staged hunk stays in the index until you commit or unstage it.</div>
+    <div class="notice-action">Undo staging</div>
+  </div>
+  <footer class="status">
+    <span class="seg seg-state">3 unstaged</span>
+    <span class="seg">branch <span class="seg-value">main</span></span>
+    <span class="seg">ahead <span class="seg-value">2</span>, behind <span class="seg-value">0</span></span>
+    <span class="seg seg-right">fetched 14 min ago</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">example-tool <span class="app">&nbsp;&mdash; lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool">Fetch</button>
+      <button class="tool">Pull</button>
+      <button class="tool">Push</button>
+      <span class="tool-sep"></span>
+      <span class="spacer"></span>
+      <button class="btn btn-primary">Commit staged<span class="shortcut">Ctrl Enter</span></button>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row is-selected">Status<span class="trail">3</span></div>
+      <div class="source-row">Log</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <div class="source-row">Worktrees<span class="trail">1</span></div>
+      <div class="source-heading">Branches</div>
+      <div class="source-row">main<span class="trail">ahead 2</span></div>
+      <div class="source-row">feature-parser<span class="trail">behind 1</span></div>
+      <div class="source-heading">Remotes</div>
+      <div class="source-row">origin<span class="trail">example-owner</span></div>
+    </aside>
+    <div class="pane is-narrow">
+      <div class="pane-header is-focused">Changes
+        <span class="seg"><span class="seg-item is-on">Unstaged 3</span><span class="seg-item">Staged 1</span></span>
+      </div>
+      <div class="pane-body">
+        <div class="file-row is-selected"><span class="check"></span>src/parser.ts<span class="trail">modified</span></div>
+        <div class="file-row"><span class="check"></span>README.md<span class="trail">modified</span></div>
+        <div class="file-row"><span class="check"></span>tests/parser.test.ts<span class="trail">new</span></div>
+      </div>
+    </div>
+    <div class="pane is-wide">
+      <div class="pane-header">src/parser.ts <span class="meta">2 hunks</span></div>
+      <div class="pane-body">
+        <div class="hunk-row"><span class="check is-on"></span>@@ -41,7 +41,9 @@ parseHeader</div>
+        <div class="diff">
+          <div class="diff-line"><span class="diff-no">41</span><span class="diff-no">41</span><span class="diff-sign"></span><span class="diff-text">export function parseHeader(line: string) {</span></div>
+          <div class="diff-line diff-del"><span class="diff-no">42</span><span class="diff-no"></span><span class="diff-sign">-</span><span class="diff-text">  const parts = line.split(":");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">42</span><span class="diff-sign">+</span><span class="diff-text">  const idx = line.indexOf(":");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">43</span><span class="diff-sign">+</span><span class="diff-text">  if (idx &lt; 0) return null;</span></div>
+          <div class="diff-line"><span class="diff-no">43</span><span class="diff-no">44</span><span class="diff-sign"></span><span class="diff-text">  return { name: line.slice(0, idx), value: line.slice(idx + 1) };</span></div>
+          <div class="diff-line"><span class="diff-no">44</span><span class="diff-no">45</span><span class="diff-sign"></span><span class="diff-text">}</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notice">
+    <div class="notice-title">Staged 1 hunk in src/parser.ts</div>
+    <div class="notice-body">Nothing was committed. The staged hunk stays in the index until you commit or unstage it.</div>
+    <div class="notice-action">Undo staging</div>
+  </div>
+  <footer class="status">
+    <span class="seg seg-state">3 unstaged</span>
+    <span class="seg">branch <span class="seg-value">main</span></span>
+    <span class="seg">ahead <span class="seg-value">2</span>, behind <span class="seg-value">0</span></span>
+    <span class="seg seg-right">fetched 14 min ago</span>
+  </footer>
+</section>
+</div></div>
+<h2 class="screen-title">Log</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">example-tool <span class="app">&nbsp;&mdash; lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool">Fetch</button>
+      <button class="tool">Push</button>
+      <span class="tool-sep"></span>
+      <button class="btn btn-secondary">Cherry-pick</button>
+      <button class="btn btn-secondary">Revert</button>
+      <span class="spacer"></span>
+      <div class="field search-field is-placeholder">Search commits</div>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row is-selected is-unfocused">Log</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <div class="source-row">Worktrees<span class="trail">1</span></div>
+    </aside>
+    <div class="pane is-wide">
+      <div class="pane-body">
+        <table class="table">
+          <colgroup><col style="width:64px"><col style="width:44%"><col style="width:12%"><col style="width:16%"><col style="width:12%"></colgroup>
+          <thead><tr><th>Graph</th><th>Subject</th><th>Author</th><th>Date</th><th>Commit</th></tr></thead>
+          <tbody>
+            <tr class="is-selected"><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="12" y1="0" x2="12" y2="26"/><circle cx="12" cy="13" r="4"/></svg></td><td>Accept folded header lines in parser</td><td>you</td><td class="mono">2 hours ago</td><td class="mono">3f9c1ad</td></tr>
+            <tr><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="12" y1="0" x2="12" y2="26"/><circle cx="12" cy="13" r="4"/></svg></td><td>Split config loader from CLI flags</td><td>you</td><td class="mono">yesterday</td><td class="mono">a07d2e4</td></tr>
+            <tr><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="12" y1="0" x2="12" y2="26"/><line x1="12" y1="13" x2="30" y2="26"/><circle cx="12" cy="13" r="4"/></svg></td><td>Merge branch parser-errors</td><td>other</td><td class="mono">3 days ago</td><td class="mono">6b41f08</td></tr>
+            <tr><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="30" y1="0" x2="30" y2="26"/><circle cx="30" cy="13" r="4"/></svg></td><td>Handle empty header value</td><td>other</td><td class="mono">4 days ago</td><td class="mono">e90c5b7</td></tr>
+            <tr><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="12" y1="0" x2="12" y2="26"/><circle cx="12" cy="13" r="4"/></svg></td><td>Initial parser for header lines</td><td>you</td><td class="mono">2 weeks ago</td><td class="mono">1d0a9fe</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <aside class="inspector">
+      <div class="pane-header">Commit 3f9c1ad</div>
+      <div class="inspector-body">
+        <strong>Accept folded header lines in parser</strong>
+        Continuation lines that start with a space now join the previous header value.
+        <p class="evidence">2 files, +14 -3. Parent a07d2e4. Not pushed.</p>
+      </div>
+    </aside>
+  </div>
+  <footer class="status">
+    <span class="seg">branch <span class="seg-value">main</span></span>
+    <span class="seg">showing <span class="seg-value">5</span> of 412</span>
+    <span class="seg seg-right">not pushed commits are marked in the Commit column</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">example-tool <span class="app">&nbsp;&mdash; lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool">Fetch</button>
+      <button class="tool">Push</button>
+      <span class="tool-sep"></span>
+      <button class="btn btn-secondary">Cherry-pick</button>
+      <button class="btn btn-secondary">Revert</button>
+      <span class="spacer"></span>
+      <div class="field search-field is-placeholder">Search commits</div>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row is-selected is-unfocused">Log</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <div class="source-row">Worktrees<span class="trail">1</span></div>
+    </aside>
+    <div class="pane is-wide">
+      <div class="pane-body">
+        <table class="table">
+          <colgroup><col style="width:64px"><col style="width:44%"><col style="width:12%"><col style="width:16%"><col style="width:12%"></colgroup>
+          <thead><tr><th>Graph</th><th>Subject</th><th>Author</th><th>Date</th><th>Commit</th></tr></thead>
+          <tbody>
+            <tr class="is-selected"><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="12" y1="0" x2="12" y2="26"/><circle cx="12" cy="13" r="4"/></svg></td><td>Accept folded header lines in parser</td><td>you</td><td class="mono">2 hours ago</td><td class="mono">3f9c1ad</td></tr>
+            <tr><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="12" y1="0" x2="12" y2="26"/><circle cx="12" cy="13" r="4"/></svg></td><td>Split config loader from CLI flags</td><td>you</td><td class="mono">yesterday</td><td class="mono">a07d2e4</td></tr>
+            <tr><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="12" y1="0" x2="12" y2="26"/><line x1="12" y1="13" x2="30" y2="26"/><circle cx="12" cy="13" r="4"/></svg></td><td>Merge branch parser-errors</td><td>other</td><td class="mono">3 days ago</td><td class="mono">6b41f08</td></tr>
+            <tr><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="30" y1="0" x2="30" y2="26"/><circle cx="30" cy="13" r="4"/></svg></td><td>Handle empty header value</td><td>other</td><td class="mono">4 days ago</td><td class="mono">e90c5b7</td></tr>
+            <tr><td><svg class="commit-graph" width="48" height="26" viewBox="0 0 48 26"><line x1="12" y1="0" x2="12" y2="26"/><circle cx="12" cy="13" r="4"/></svg></td><td>Initial parser for header lines</td><td>you</td><td class="mono">2 weeks ago</td><td class="mono">1d0a9fe</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <aside class="inspector">
+      <div class="pane-header">Commit 3f9c1ad</div>
+      <div class="inspector-body">
+        <strong>Accept folded header lines in parser</strong>
+        Continuation lines that start with a space now join the previous header value.
+        <p class="evidence">2 files, +14 -3. Parent a07d2e4. Not pushed.</p>
+      </div>
+    </aside>
+  </div>
+  <footer class="status">
+    <span class="seg">branch <span class="seg-value">main</span></span>
+    <span class="seg">showing <span class="seg-value">5</span> of 412</span>
+    <span class="seg seg-right">not pushed commits are marked in the Commit column</span>
+  </footer>
+</section>
+</div></div>
+<h2 class="screen-title">Diff</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Diff <span class="app">&nbsp;&mdash; example-tool, lazyfag</span></div>
+    <div class="toolbar">
+      <span class="seg"><span class="seg-item is-on">Working copy</span><span class="seg-item">Commit</span><span class="seg-item">Range</span></span>
+      <span class="tool-sep"></span>
+      <span class="tool is-on">Ignore whitespace</span>
+      <span class="spacer"></span>
+      <span class="tool">Wrap lines</span>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row">Log</div>
+      <div class="source-row is-selected">Diff</div>
+      <div class="source-row">Refs</div>
+    </aside>
+    <div class="pane is-narrow">
+      <div class="pane-header">Files <span class="meta">2</span></div>
+      <div class="pane-body">
+        <div class="file-row is-selected is-unfocused-row">src/parser.ts<span class="trail">+8 -3</span></div>
+        <div class="file-row">README.md<span class="trail">+2</span></div>
+      </div>
+    </div>
+    <div class="pane is-wide">
+      <div class="pane-header is-focused">src/parser.ts <span class="meta">+8 -3</span></div>
+      <div class="pane-body">
+        <div class="hunk-row">@@ -41,7 +41,9 @@ parseHeader</div>
+        <div class="diff">
+          <div class="diff-line"><span class="diff-no">41</span><span class="diff-no">41</span><span class="diff-sign"></span><span class="diff-text">export function parseHeader(line: string) {</span></div>
+          <div class="diff-line diff-del"><span class="diff-no">42</span><span class="diff-no"></span><span class="diff-sign">-</span><span class="diff-text">  const parts = line.split(":");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">42</span><span class="diff-sign">+</span><span class="diff-text">  const idx = line.indexOf(":");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">43</span><span class="diff-sign">+</span><span class="diff-text">  if (idx &lt; 0) return null;</span></div>
+          <div class="diff-line"><span class="diff-no">43</span><span class="diff-no">44</span><span class="diff-sign"></span><span class="diff-text">  return { name: line.slice(0, idx), value: line.slice(idx + 1) };</span></div>
+        </div>
+        <div class="hunk-row">@@ -88,4 +90,4 @@ serializeHeader</div>
+        <div class="diff">
+          <div class="diff-line diff-del"><span class="diff-no">88</span><span class="diff-no"></span><span class="diff-sign">-</span><span class="diff-text">  return parts.join(", ");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">90</span><span class="diff-sign">+</span><span class="diff-text">  return parts.join("; ");</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg seg-state">uncommitted</span>
+    <span class="seg">2 files</span>
+    <span class="seg seg-right">whitespace ignored</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Diff <span class="app">&nbsp;&mdash; example-tool, lazyfag</span></div>
+    <div class="toolbar">
+      <span class="seg"><span class="seg-item is-on">Working copy</span><span class="seg-item">Commit</span><span class="seg-item">Range</span></span>
+      <span class="tool-sep"></span>
+      <span class="tool is-on">Ignore whitespace</span>
+      <span class="spacer"></span>
+      <span class="tool">Wrap lines</span>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row">Log</div>
+      <div class="source-row is-selected">Diff</div>
+      <div class="source-row">Refs</div>
+    </aside>
+    <div class="pane is-narrow">
+      <div class="pane-header">Files <span class="meta">2</span></div>
+      <div class="pane-body">
+        <div class="file-row is-selected is-unfocused-row">src/parser.ts<span class="trail">+8 -3</span></div>
+        <div class="file-row">README.md<span class="trail">+2</span></div>
+      </div>
+    </div>
+    <div class="pane is-wide">
+      <div class="pane-header is-focused">src/parser.ts <span class="meta">+8 -3</span></div>
+      <div class="pane-body">
+        <div class="hunk-row">@@ -41,7 +41,9 @@ parseHeader</div>
+        <div class="diff">
+          <div class="diff-line"><span class="diff-no">41</span><span class="diff-no">41</span><span class="diff-sign"></span><span class="diff-text">export function parseHeader(line: string) {</span></div>
+          <div class="diff-line diff-del"><span class="diff-no">42</span><span class="diff-no"></span><span class="diff-sign">-</span><span class="diff-text">  const parts = line.split(":");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">42</span><span class="diff-sign">+</span><span class="diff-text">  const idx = line.indexOf(":");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">43</span><span class="diff-sign">+</span><span class="diff-text">  if (idx &lt; 0) return null;</span></div>
+          <div class="diff-line"><span class="diff-no">43</span><span class="diff-no">44</span><span class="diff-sign"></span><span class="diff-text">  return { name: line.slice(0, idx), value: line.slice(idx + 1) };</span></div>
+        </div>
+        <div class="hunk-row">@@ -88,4 +90,4 @@ serializeHeader</div>
+        <div class="diff">
+          <div class="diff-line diff-del"><span class="diff-no">88</span><span class="diff-no"></span><span class="diff-sign">-</span><span class="diff-text">  return parts.join(", ");</span></div>
+          <div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">90</span><span class="diff-sign">+</span><span class="diff-text">  return parts.join("; ");</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg seg-state">uncommitted</span>
+    <span class="seg">2 files</span>
+    <span class="seg seg-right">whitespace ignored</span>
+  </footer>
+</section>
+</div></div>
+<h2 class="screen-title">Confirm delete</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Refs <span class="app">&nbsp;&mdash; example-tool, lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool">New branch</button>
+      <button class="tool is-on">Delete</button>
+      <span class="spacer"></span>
+      <div class="field search-field is-placeholder">Filter refs</div>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row">Log</div>
+      <div class="source-row is-selected">Refs</div>
+    </aside>
+    <div class="pane">
+      <div class="pane-body">
+        <table class="table">
+          <colgroup><col style="width:34%"><col style="width:16%"><col style="width:26%"><col style="width:24%"></colgroup>
+          <thead><tr><th>Name</th><th>Kind</th><th>Target</th><th>Ahead / behind</th></tr></thead>
+          <tbody>
+            <tr><td>main</td><td class="ref-kind">branch</td><td class="mono">3f9c1ad</td><td class="mono">2 / 0</td></tr>
+            <tr class="is-selected"><td>feature-parser</td><td class="ref-kind">branch</td><td class="mono">9c2e7d1</td><td class="mono">0 / 1</td></tr>
+            <tr><td>v0.3.0</td><td class="ref-kind">tag</td><td class="mono">a07d2e4</td><td class="dim">not applicable</td></tr>
+            <tr><td>origin/main</td><td class="ref-kind">remote branch</td><td class="mono">a07d2e4</td><td class="mono">0 / 2</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="sheet-scrim"></div>
+  <div class="sheet is-destructive">
+    <p class="sheet-message">Delete the branch feature-parser?</p>
+    <p class="sheet-info">Its 3 commits are not on main or any other branch. Git keeps them in the reflog for a while, so they can be recovered with git reflog. The branch name is not kept.</p>
+    <div class="command-label">Command to run</div>
+    <div class="command">git branch -D feature-parser</div>
+    <div class="command-label">Affected</div>
+    <div class="command">branch feature-parser at 9c2e7d1 (3 commits)</div>
+    <div class="sheet-buttons">
+      <button class="btn btn-tertiary">Cancel</button>
+      <button class="btn btn-destructive-confirm">Delete branch</button>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg">branch <span class="seg-value">main</span></span>
+    <span class="seg seg-right">Return cancels. Esc cancels.</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Refs <span class="app">&nbsp;&mdash; example-tool, lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool">New branch</button>
+      <button class="tool is-on">Delete</button>
+      <span class="spacer"></span>
+      <div class="field search-field is-placeholder">Filter refs</div>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row">Log</div>
+      <div class="source-row is-selected">Refs</div>
+    </aside>
+    <div class="pane">
+      <div class="pane-body">
+        <table class="table">
+          <colgroup><col style="width:34%"><col style="width:16%"><col style="width:26%"><col style="width:24%"></colgroup>
+          <thead><tr><th>Name</th><th>Kind</th><th>Target</th><th>Ahead / behind</th></tr></thead>
+          <tbody>
+            <tr><td>main</td><td class="ref-kind">branch</td><td class="mono">3f9c1ad</td><td class="mono">2 / 0</td></tr>
+            <tr class="is-selected"><td>feature-parser</td><td class="ref-kind">branch</td><td class="mono">9c2e7d1</td><td class="mono">0 / 1</td></tr>
+            <tr><td>v0.3.0</td><td class="ref-kind">tag</td><td class="mono">a07d2e4</td><td class="dim">not applicable</td></tr>
+            <tr><td>origin/main</td><td class="ref-kind">remote branch</td><td class="mono">a07d2e4</td><td class="mono">0 / 2</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="sheet-scrim"></div>
+  <div class="sheet is-destructive">
+    <p class="sheet-message">Delete the branch feature-parser?</p>
+    <p class="sheet-info">Its 3 commits are not on main or any other branch. Git keeps them in the reflog for a while, so they can be recovered with git reflog. The branch name is not kept.</p>
+    <div class="command-label">Command to run</div>
+    <div class="command">git branch -D feature-parser</div>
+    <div class="command-label">Affected</div>
+    <div class="command">branch feature-parser at 9c2e7d1 (3 commits)</div>
+    <div class="sheet-buttons">
+      <button class="btn btn-tertiary">Cancel</button>
+      <button class="btn btn-destructive-confirm">Delete branch</button>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg">branch <span class="seg-value">main</span></span>
+    <span class="seg seg-right">Return cancels. Esc cancels.</span>
+  </footer>
+</section>
+</div></div>
+<h2 class="screen-title">Push review</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Log <span class="app">&nbsp;&mdash; example-tool, lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool is-on">Push</button>
+      <span class="spacer"></span>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row is-selected is-unfocused">Log</div>
+    </aside>
+    <div class="pane">
+      <div class="pane-body">
+        <table class="table">
+          <thead><tr><th>Commit</th><th>Subject</th><th>Author</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">3f9c1ad</td><td>Accept folded header lines in parser</td><td>you</td></tr>
+            <tr><td class="mono">a07d2e4</td><td>Split config loader from CLI flags</td><td>you</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="sheet-scrim"></div>
+  <div class="sheet">
+    <p class="sheet-message">Push 1 branch to origin?</p>
+    <p class="sheet-info">This is the dry-run result. Nothing has been sent yet. feature-parser would be rejected because the remote has commits you do not have locally, so it is left out.</p>
+    <table class="table">
+      <colgroup><col style="width:9%"><col style="width:25%"><col style="width:33%"><col style="width:33%"></colgroup>
+      <thead><tr><th></th><th>Branch</th><th>Local to remote</th><th>Dry run</th></tr></thead>
+      <tbody>
+        <tr><td><span class="check is-on"></span></td><td>main</td><td class="mono">3f9c1ad to 3f9c1ad, 2 new</td><td class="verdict">would update</td></tr>
+        <tr class="is-disabled"><td><span class="check is-disabled"></span></td><td>feature-parser</td><td class="mono">9c2e7d1 to remote 4bb0e52</td><td class="verdict verdict-failed">rejected, not fast-forward</td></tr>
+      </tbody>
+    </table>
+    <div class="command-label">Last dry run command</div>
+    <div class="command">git push --dry-run origin main feature-parser</div>
+    <div class="sheet-buttons">
+      <button class="btn btn-tertiary">Cancel</button>
+      <button class="btn">Run dry run again</button>
+      <button class="btn btn-primary">Push 1 branch</button>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg seg-state">1 rejected</span>
+    <span class="seg">remote <span class="seg-value">origin</span></span>
+    <span class="seg seg-right">Ctrl Enter pushes the checked branches</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Log <span class="app">&nbsp;&mdash; example-tool, lazyfag</span></div>
+    <div class="toolbar">
+      <button class="tool is-on">Push</button>
+      <span class="spacer"></span>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row is-selected is-unfocused">Log</div>
+    </aside>
+    <div class="pane">
+      <div class="pane-body">
+        <table class="table">
+          <thead><tr><th>Commit</th><th>Subject</th><th>Author</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">3f9c1ad</td><td>Accept folded header lines in parser</td><td>you</td></tr>
+            <tr><td class="mono">a07d2e4</td><td>Split config loader from CLI flags</td><td>you</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="sheet-scrim"></div>
+  <div class="sheet">
+    <p class="sheet-message">Push 1 branch to origin?</p>
+    <p class="sheet-info">This is the dry-run result. Nothing has been sent yet. feature-parser would be rejected because the remote has commits you do not have locally, so it is left out.</p>
+    <table class="table">
+      <colgroup><col style="width:9%"><col style="width:25%"><col style="width:33%"><col style="width:33%"></colgroup>
+      <thead><tr><th></th><th>Branch</th><th>Local to remote</th><th>Dry run</th></tr></thead>
+      <tbody>
+        <tr><td><span class="check is-on"></span></td><td>main</td><td class="mono">3f9c1ad to 3f9c1ad, 2 new</td><td class="verdict">would update</td></tr>
+        <tr class="is-disabled"><td><span class="check is-disabled"></span></td><td>feature-parser</td><td class="mono">9c2e7d1 to remote 4bb0e52</td><td class="verdict verdict-failed">rejected, not fast-forward</td></tr>
+      </tbody>
+    </table>
+    <div class="command-label">Last dry run command</div>
+    <div class="command">git push --dry-run origin main feature-parser</div>
+    <div class="sheet-buttons">
+      <button class="btn btn-tertiary">Cancel</button>
+      <button class="btn">Run dry run again</button>
+      <button class="btn btn-primary">Push 1 branch</button>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg seg-state">1 rejected</span>
+    <span class="seg">remote <span class="seg-value">origin</span></span>
+    <span class="seg seg-right">Ctrl Enter pushes the checked branches</span>
+  </footer>
+</section>
+</div></div>
+<h2 class="screen-title">Composer</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Commit message <span class="app">&nbsp;&mdash; example-tool, lazyfag</span></div>
+    <div class="toolbar">
+      <span class="seg"><span class="seg-item is-on">Commit message</span><span class="seg-item">Release notes</span></span>
+      <span class="spacer"></span>
+      <button class="tool">Use template</button>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Write</div>
+      <div class="source-row is-selected">Commit message</div>
+      <div class="source-row">Release notes</div>
+      <div class="source-heading">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row">Log</div>
+    </aside>
+    <div class="pane is-wide">
+      <div class="pane-header is-focused">Message</div>
+      <div class="pane-body pad-lg">
+        <div class="field-label">Subject</div>
+        <div class="row-inline">
+          <div class="field is-focused grow-field">Accept folded header lines in parser</div>
+          <span class="readout">36 / 72</span>
+        </div>
+        <div class="field-label field-gap">Body</div>
+        <div class="field-area field-area-tall">Continuation lines that start with a space now join the
+previous header value, so folded headers from older mail
+clients parse as one value.
+
+Adds a test for two-line folds.</div>
+        <div class="field-help">Wrap the body near 72 columns. Leave a blank line after the subject.</div>
+        <div class="sheet-buttons sheet-buttons-left">
+          <button class="btn btn-tertiary">Cancel</button>
+          <button class="btn btn-primary">Commit staged changes<span class="shortcut">Ctrl Enter</span></button>
+        </div>
+      </div>
+    </div>
+    <aside class="inspector">
+      <div class="pane-header">Preview</div>
+      <div class="inspector-body">
+        <p class="preview-subject">Accept folded header lines in parser</p>
+        <p class="preview-body">Continuation lines that start with a space now join the previous header value, so folded headers from older mail clients parse as one value.</p>
+        <p class="evidence">Staged: 1 file, 3 hunks</p>
+      </div>
+    </aside>
+  </div>
+  <footer class="status">
+    <span class="seg">branch <span class="seg-value">main</span></span>
+    <span class="seg seg-right">Release notes compose from the same commits</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key">
+  <div class="frame">
+    <div class="title-row">Commit message <span class="app">&nbsp;&mdash; example-tool, lazyfag</span></div>
+    <div class="toolbar">
+      <span class="seg"><span class="seg-item is-on">Commit message</span><span class="seg-item">Release notes</span></span>
+      <span class="spacer"></span>
+      <button class="tool">Use template</button>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <div class="source-heading is-first">Write</div>
+      <div class="source-row is-selected">Commit message</div>
+      <div class="source-row">Release notes</div>
+      <div class="source-heading">Repository</div>
+      <div class="source-row">Status<span class="trail">3</span></div>
+      <div class="source-row">Log</div>
+    </aside>
+    <div class="pane is-wide">
+      <div class="pane-header is-focused">Message</div>
+      <div class="pane-body pad-lg">
+        <div class="field-label">Subject</div>
+        <div class="row-inline">
+          <div class="field is-focused grow-field">Accept folded header lines in parser</div>
+          <span class="readout">36 / 72</span>
+        </div>
+        <div class="field-label field-gap">Body</div>
+        <div class="field-area field-area-tall">Continuation lines that start with a space now join the
+previous header value, so folded headers from older mail
+clients parse as one value.
+
+Adds a test for two-line folds.</div>
+        <div class="field-help">Wrap the body near 72 columns. Leave a blank line after the subject.</div>
+        <div class="sheet-buttons sheet-buttons-left">
+          <button class="btn btn-tertiary">Cancel</button>
+          <button class="btn btn-primary">Commit staged changes<span class="shortcut">Ctrl Enter</span></button>
+        </div>
+      </div>
+    </div>
+    <aside class="inspector">
+      <div class="pane-header">Preview</div>
+      <div class="inspector-body">
+        <p class="preview-subject">Accept folded header lines in parser</p>
+        <p class="preview-body">Continuation lines that start with a space now join the previous header value, so folded headers from older mail clients parse as one value.</p>
+        <p class="evidence">Staged: 1 file, 3 hunks</p>
+      </div>
+    </aside>
+  </div>
+  <footer class="status">
+    <span class="seg">branch <span class="seg-value">main</span></span>
+    <span class="seg seg-right">Release notes compose from the same commits</span>
+  </footer>
+</section>
+</div></div>
+</body>
+</html>
