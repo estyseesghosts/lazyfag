@@ -1,0 +1,26 @@
+{
+  "name": "lazyfag",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "bun": ">=1.4"
+  },
+  "scripts": {
+    "start": "bun run src/main.ts",
+    "dev": "bun run --watch src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "format": "biome format --write .",
+    "lint": "biome check . && eslint .",
+    "test": "bun test test/unit test/integration test/invariants",
+    "verify": "bun run typecheck && bun run lint && bun run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@eslint/js": "^10.0.1",
+    "@types/bun": "^1.4.5",
+    "eslint": "^10.17.0",
+    "typescript": "6",
+    "typescript-eslint": "^8.76.0"
+  }
+}

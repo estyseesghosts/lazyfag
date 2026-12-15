@@ -1,0 +1,389 @@
+/** The only module in src that spawns processes. Read-mode allowlists only. */
+import { homedir } from 'node:os';
+
+/** Limits applied to every spawned command. */
+export interface ExecLimits {
+  readonly timeoutMs: number;
+  readonly maxOutputBytes: number;
+  readonly maxConcurrency: number;
+}
+
+/** Default limits: 10 seconds, 8 MiB per stream, 8 concurrent processes. */
+export const DEFAULT_LIMITS: ExecLimits = {
+  timeoutMs: 10_000,
+  maxOutputBytes: 8 * 1024 * 1024,
+  maxConcurrency: 8,
+};
+
+/** Options for one spawned command. */
+export interface CommandOptions {
+  readonly cwd?: string;
+  readonly timeoutMs?: number;
+  readonly maxOutputBytes?: number;
+}
+
+/** Result of one spawned command. */
+export interface CommandResult {
+  readonly ok: boolean;
+  readonly exitCode: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly timedOut: boolean;
+  readonly truncated: boolean;
+}
+
+/** Raised before spawning when a command is not on the read allowlist. */
+export class ReadOnlyViolation extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ReadOnlyViolation';
+  }
+}
+
+/** A git directory plus the worktree that owns it, if any. */
+export interface GitTarget {
+  readonly gitDir: string;
+  /** Absolute worktree path, null for bare repositories. */
+  readonly worktreePath: string | null;
+}
+
+const GIT_GLOBAL_ARGS: readonly string[] = [
+  '--no-optional-locks',
+  '-c',
+  'core.fsmonitor=false',
+  '-c',
+  'core.untrackedCache=false',
+  '-c',
+  'gc.auto=0',
+  '-c',
+  'maintenance.auto=false',
+  '-c',
+  'core.quotepath=off',
+  '-c',
+  'color.ui=false',
+  '-c',
+  'log.showSignature=false',
+];
+
+const GIT_READ_SUBCOMMANDS: ReadonlySet<string> = new Set([
+  'blame',
+  'cat-file',
+  'check-attr',
+  'config',
+  'count-objects',
+  'describe',
+  'diff',
+  'diff-tree',
+  'for-each-ref',
+  'grep',
+  'hash-object',
+  'log',
+  'ls-files',
+  'ls-tree',
+  'merge-base',
+  'name-rev',
+  'rev-list',
+  'rev-parse',
+  'shortlog',
+  'show',
+  'status',
+  'symbolic-ref',
+  'var',
+  'version',
+  'worktree',
+]);
+
+const GIT_OUTPUT_FLAG_SUBCOMMANDS: ReadonlySet<string> = new Set([
+  'diff',
+  'diff-tree',
+  'log',
+  'show',
+]);
+
+function assertGitReadAllowed(args: readonly string[]): void {
+  const subcommand = args[0];
+  if (subcommand === undefined) {
+    throw new ReadOnlyViolation('git: empty command');
+  }
+  if (!GIT_READ_SUBCOMMANDS.has(subcommand)) {
+    throw new ReadOnlyViolation(`git ${subcommand} is not allowed in read mode`);
+  }
+  const rest = args.slice(1);
+  if (subcommand === 'worktree' && rest[0] !== 'list') {
+    throw new ReadOnlyViolation('git worktree: only "list" is allowed in read mode');
+  }
+  if (subcommand === 'config') {
+    const form = rest[0] ?? '';
+    const isReadForm = form === '--list' || form === '-l' || form.startsWith('--get');
+    if (!isReadForm) {
+      throw new ReadOnlyViolation(
+        'git config: only --get*, --list and -l are allowed in read mode',
+      );
+    }
+  }
+  if (subcommand === 'hash-object' && rest.includes('-w')) {
+    throw new ReadOnlyViolation('git hash-object: -w writes objects and is not allowed');
+  }
+  if (subcommand === 'symbolic-ref' && rest.some((arg) => arg === '-d' || arg === '--delete')) {
+    throw new ReadOnlyViolation('git symbolic-ref: deleting refs is not allowed');
+  }
+  if (
+    GIT_OUTPUT_FLAG_SUBCOMMANDS.has(subcommand) &&
+    rest.some((arg) => arg === '--output' || arg.startsWith('--output='))
+  ) {
+    throw new ReadOnlyViolation(`git ${subcommand}: --output writes to disk and is not allowed`);
+  }
+}
+
+const JJ_GLOBAL_ARGS: readonly string[] = [
+  '--ignore-working-copy',
+  '--no-pager',
+  '--color=never',
+  '--quiet',
+];
+
+const JJ_READ_SUBCOMMANDS: ReadonlySet<string> = new Set([
+  'bookmark',
+  'config',
+  'diff',
+  'evolog',
+  'file',
+  'git',
+  'help',
+  'interdiff',
+  'log',
+  'op',
+  'root',
+  'show',
+  'status',
+  'tag',
+  'version',
+  'workspace',
+]);
+
+function assertJjReadAllowed(args: readonly string[]): void {
+  const subcommand = args[0];
+  if (subcommand === undefined) {
+    throw new ReadOnlyViolation('jj: empty command');
+  }
+  if (!JJ_READ_SUBCOMMANDS.has(subcommand)) {
+    throw new ReadOnlyViolation(`jj ${subcommand} is not allowed in read mode`);
+  }
+  const rest = args.slice(1);
+  const forbidden = [
+    '--config',
+    '--ignore-immutable',
+    '--interactive',
+    '-i',
+    '--tool',
+    '-R',
+    '--repository',
+  ];
+  const offender = rest.find(
+    (arg) =>
+      forbidden.includes(arg) ||
+      arg.startsWith('--config=') ||
+      arg.startsWith('--tool=') ||
+      arg.startsWith('--repository='),
+  );
+  if (offender !== undefined) {
+    throw new ReadOnlyViolation(`jj: "${offender}" is not allowed in read mode`);
+  }
+  if (subcommand === 'git' && !(rest[0] === 'remote' && rest[1] === 'list')) {
+    throw new ReadOnlyViolation('jj git: only "remote list" is allowed in read mode');
+  }
+  if (subcommand === 'workspace' && rest[0] !== 'list' && rest[0] !== 'root') {
+    throw new ReadOnlyViolation('jj workspace: only "list" and "root" are allowed in read mode');
+  }
+  if (subcommand === 'bookmark' && rest[0] !== 'list') {
+    throw new ReadOnlyViolation('jj bookmark: only "list" is allowed in read mode');
+  }
+  if (subcommand === 'tag' && rest[0] !== 'list') {
+    throw new ReadOnlyViolation('jj tag: only "list" is allowed in read mode');
+  }
+  if (subcommand === 'op' && !['log', 'show', 'diff'].includes(rest[0] ?? '')) {
+    throw new ReadOnlyViolation('jj op: only "log", "show" and "diff" are allowed in read mode');
+  }
+  if (subcommand === 'file' && !['list', 'show', 'annotate', 'search'].includes(rest[0] ?? '')) {
+    throw new ReadOnlyViolation('jj file: only list, show, annotate and search are allowed');
+  }
+  if (subcommand === 'config' && rest[0] !== 'list' && rest[0] !== 'get') {
+    throw new ReadOnlyViolation('jj config: only "list" and "get" are allowed in read mode');
+  }
+}
+
+class Semaphore {
+  private active = 0;
+  private readonly waiting: Array<() => void> = [];
+
+  constructor(private readonly limit: number) {}
+
+  async acquire(): Promise<void> {
+    if (this.active < this.limit) {
+      this.active += 1;
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      this.waiting.push(resolve);
+    });
+    this.active += 1;
+  }
+
+  release(): void {
+    this.active -= 1;
+    const next = this.waiting.shift();
+    if (next !== undefined) {
+      next();
+    }
+  }
+}
+
+const semaphore = new Semaphore(DEFAULT_LIMITS.maxConcurrency);
+
+function childEnvironment(): Record<string, string> {
+  const environment: Record<string, string> = {
+    HOME: homedir(),
+    LANG: 'C.UTF-8',
+    GIT_OPTIONAL_LOCKS: '0',
+    GIT_NO_LAZY_FETCH: '1',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_PAGER: 'cat',
+    GIT_ASKPASS: '/bin/false',
+    SSH_ASKPASS: '/bin/false',
+    GIT_SSH_COMMAND: '/bin/false',
+    JJ_EDITOR: 'true',
+    JJ_PAGER: 'cat',
+  };
+  const path = process.env.PATH;
+  if (path !== undefined) {
+    environment.PATH = path;
+  }
+  return environment;
+}
+
+interface CappedText {
+  readonly text: string;
+  readonly truncated: boolean;
+}
+
+async function readCapped(
+  stream: ReadableStream<Uint8Array>,
+  maxBytes: number,
+  onOverflow: () => void,
+): Promise<CappedText> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let keptBytes = 0;
+  let truncated = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      const room = maxBytes - keptBytes;
+      if (value.byteLength > room) {
+        if (room > 0) {
+          chunks.push(value.subarray(0, room));
+          keptBytes += room;
+        }
+        truncated = true;
+        onOverflow();
+        break;
+      }
+      chunks.push(value);
+      keptBytes += value.byteLength;
+    }
+  } finally {
+    await reader.cancel();
+  }
+  const joined = new Uint8Array(keptBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { text: new TextDecoder().decode(joined), truncated };
+}
+
+async function spawnCommand(
+  argv: readonly string[],
+  options: CommandOptions,
+): Promise<CommandResult> {
+  await semaphore.acquire();
+  try {
+    return await spawnUnlocked(argv, options);
+  } finally {
+    semaphore.release();
+  }
+}
+
+async function spawnUnlocked(
+  argv: readonly string[],
+  options: CommandOptions,
+): Promise<CommandResult> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_LIMITS.timeoutMs;
+  const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_LIMITS.maxOutputBytes;
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+  let proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>;
+  try {
+    proc = Bun.spawn({
+      cmd: [...argv],
+      env: childEnvironment(),
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+      signal: controller.signal,
+      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+    });
+  } catch (error) {
+    clearTimeout(timer);
+    throw error;
+  }
+  const onOverflow = (): void => {
+    proc.kill('SIGKILL');
+  };
+  const [stdout, stderr, exitCode] = await Promise.all([
+    readCapped(proc.stdout, maxOutputBytes, onOverflow),
+    readCapped(proc.stderr, maxOutputBytes, onOverflow),
+    proc.exited,
+  ]);
+  clearTimeout(timer);
+  return {
+    ok: exitCode === 0,
+    exitCode,
+    stdout: stdout.text,
+    stderr: stderr.text,
+    timedOut: controller.signal.aborted,
+    truncated: stdout.truncated || stderr.truncated,
+  };
+}
+
+/** Runs an allowlisted read-only git command against an explicit repository. */
+export async function runGitRead(
+  target: GitTarget,
+  args: readonly string[],
+  options: CommandOptions = {},
+): Promise<CommandResult> {
+  assertGitReadAllowed(args);
+  const argv: string[] = ['git', ...GIT_GLOBAL_ARGS, `--git-dir=${target.gitDir}`];
+  if (target.worktreePath !== null) {
+    argv.push(`--work-tree=${target.worktreePath}`);
+  }
+  argv.push(...args);
+  return spawnCommand(argv, options);
+}
+
+/** Runs an allowlisted read-only jj command against one workspace. */
+export async function runJjRead(
+  workspacePath: string,
+  args: readonly string[],
+  options: CommandOptions = {},
+): Promise<CommandResult> {
+  assertJjReadAllowed(args);
+  const argv: string[] = ['jj', ...JJ_GLOBAL_ARGS, '-R', workspacePath, ...args];
+  return spawnCommand(argv, options);
+}
