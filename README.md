@@ -4,9 +4,10 @@ A local dashboard and manager for every git and jj repository under one director
 It scans a root (default `~/workdir`), groups related repositories, shows their
 state, and tells you which work is yours.
 
-Status: read-only dashboard (M1). Repository management (staging, commits,
-bookmarks, push) is the next milestone. The write gateway does not exist yet, so
-nothing under `src/` can modify a repository.
+Status: read-only dashboard with live figures (M2): sizes, activity and build
+folders are computed in the background and pushed to the page. Repository
+management (staging, commits, bookmarks, push) is the next milestone. The write
+gateway does not exist yet, so nothing under `src/` can modify a repository.
 
 ## Requirements
 

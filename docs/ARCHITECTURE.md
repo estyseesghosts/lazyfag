@@ -9,16 +9,17 @@ only renders what the daemon knows.
 `src/` is split into layers with a strict import direction, enforced by
 `test/invariants`:
 
-| Layer       | Purpose                              | May import                                           |
-| ----------- | ------------------------------------ | ---------------------------------------------------- |
-| `domain`    | pure types and rules, no IO          | `domain`                                             |
-| `vcs`       | git and jj adapters, process gateway | `domain`, `vcs`                                      |
-| `discovery` | filesystem scan and grouping         | `domain`, `vcs`, `discovery`                         |
-| `ownership` | mine/not-mine verdicts               | `domain`, `vcs`, `discovery`, `storage`, `ownership` |
-| `storage`   | cache files                          | `domain`, `storage`                                  |
-| `github`    | gh CLI integration (planned)         | `domain`, `storage`, `github`                        |
-| `server`    | HTTP routing and state               | any layer, plus `web`                                |
-| `web`       | pages and assets                     | `domain`, `web`                                      |
+| Layer        | Purpose                              | May import                                                         |
+| ------------ | ------------------------------------ | ------------------------------------------------------------------ |
+| `domain`     | pure types and rules, no IO          | `domain`                                                           |
+| `vcs`        | git and jj adapters, process gateway | `domain`, `vcs`                                                    |
+| `discovery`  | filesystem scan and grouping         | `domain`, `vcs`, `discovery`                                       |
+| `ownership`  | mine/not-mine verdicts               | `domain`, `vcs`, `discovery`, `storage`, `ownership`               |
+| `monitoring` | background figures and build folders | `domain`, `vcs`, `discovery`, `ownership`, `storage`, `monitoring` |
+| `storage`    | cache files                          | `domain`, `storage`                                                |
+| `github`     | gh CLI integration (planned)         | `domain`, `storage`, `github`                                      |
+| `server`     | HTTP routing, events and state       | any layer, plus `web`                                              |
+| `web`        | pages and assets                     | `domain`, `web`                                                    |
 
 Root files (`main.ts`, `config.ts`) are the composition boundary and are exempt.
 Dependencies point downward, and a cycle between layers fails the test suite.
@@ -66,25 +67,85 @@ Verdicts:
 A truncated history never produces `not-mine` on its own, because the unseen
 commits could be mine.
 
+## Monitoring
+
+`src/monitoring` computes per-repository figures and the build-folder list in
+the background. Requests read what is already known and never wait for a
+computation.
+
+Figures for each repository:
+
+- activity: your last commit, changed entries, conflicts, ahead and behind,
+  and any rebase, merge, cherry-pick, revert, bisect or jj conflict in progress.
+  The author history is read up to 5000 commits.
+- sizes: worktree, `.git` and `.jj` bytes. Symlinks are counted and never
+  followed.
+- worktrees: linked git worktrees, and jj workspace names.
+
+Build folders come from a search of the root for build output such as
+`node_modules`, `target`, `dist` and CMake build trees. The rules are ported from
+`Get-BuildFolderSize.ps1`. A matching folder is reported once and not searched
+inside, so build output nested in another one counts toward its parent.
+
+Freshness:
+
+- Each figure stores a fingerprint and the time it was computed. The fingerprint
+  covers refs, the git index, jj operation heads and the top-level listing.
+- A figure is stale when its fingerprint changed or its age passed the limit:
+  60 seconds for activity, 10 minutes for sizes, worktrees and build folders.
+- A stale figure is served at once and recomputed in the background
+  (stale-while-revalidate). Only stale figures are queued, so an unchanged
+  repository costs a fingerprint check and nothing else.
+- Jobs run through a scheduler with at most 4 running at once. A key that is
+  already queued is not queued twice, and a change while it runs queues one
+  re-run. Removing a repository cancels its jobs.
+
+Known limits:
+
+- jj dirty state reflects the last working-copy snapshot. Reads use
+  `--ignore-working-copy`, so monitoring never snapshots a repository.
+- Sizes are validated from the top level only. An in-place edit deep inside a
+  tree shows up when the age limit passes, not at once.
+- jj ahead and behind are shown only when a remote trunk bookmark exists.
+
+## Live updates
+
+`GET /api/events` is a server-sent event stream. The first `snapshot` event
+carries the figure text of every row. Later events are `repo`, `job`, `build`
+and `scan`. A comment heartbeat is sent every 15 seconds. At most 8 streams are
+open at once, and further clients get 503. A stream is released when its client
+disconnects. Only GET is accepted, so HEAD gets 405.
+
+`GET /api/monitor` returns the figures, build folders, running jobs and recorded
+job failures as JSON.
+
+The dashboard script `/assets/dashboard.js` sets each row's figures line with
+`textContent`. The page CSP allows scripts from this origin only.
+
 ## Cache
 
-The ownership scan is cached under `~/.cache/lazyfag` by repository fingerprint
-(refs, jj operation heads, working-copy checkout mtime). The cache is an
-optimization: a miss, an unreadable entry or corrupt JSON is recomputed, never
-trusted. `src/storage/cache.ts` is the only module that writes files outside
-repositories.
+Ownership scans and monitoring figures are cached under `~/.cache/lazyfag`. A
+file is named by the SHA-256 of its key, and stores the key again, so keys
+cannot collide and a mismatched entry is ignored. A fingerprint (refs, jj
+operation heads, working-copy checkout mtime) decides whether an entry is still
+valid. The cache is an optimization: a miss, an unreadable entry or corrupt JSON
+is recomputed, never trusted. `src/storage/cache.ts` is the only module that
+writes files outside repositories.
 
 ## Testing
 
 `test/fixtures` builds real git and jj repositories: a plain git repo with mixed
 authors and a matching remote, a non-colocated jj repo, a colocated one, nested
 repos, a linked worktree, a bare repo, and a plain directory.
+`test/fixtures/monitoring.ts` builds a build-folder tree with known byte totals,
+a nested build folder, and symbolic links that point back into the tree.
 
-Integration tests run discovery and ownership against those fixtures. The
+Integration tests run discovery and ownership against those fixtures, and the
+monitor's cold, warm, stale and removal paths against the same repositories. The
 invariant tests parse `src/` with the TypeScript compiler API and fail on
 forbidden imports or APIs; a self-test plants violations to prove the checker
 catches them. The server tests exercise the request handler directly, including
-Host, origin and method rejection.
+Host, origin and method rejection, the event stream and its client limit.
 
 ## Planned next
 
