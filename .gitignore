@@ -1,0 +1,4 @@
+private-gitignore
+private-gitignore/*.*
+node_modules/
+.tmp/
