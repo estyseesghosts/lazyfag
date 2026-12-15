@@ -1,3 +1,5 @@
+import type { BunFile } from 'bun';
+
 /** Response helpers that apply the security headers to every reply. */
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -11,8 +13,8 @@ const HTML_HEADERS: Readonly<Record<string, string>> = {
   ...SECURITY_HEADERS,
   'Content-Type': 'text/html; charset=utf-8',
   'Content-Security-Policy':
-    "default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
-    "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+    "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
 /** Plain-text response, used for errors and health checks. */
@@ -37,5 +39,27 @@ export function jsonResponse(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {
     status,
     headers: { ...SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
+/** Static asset response with the security headers and a revalidating cache policy. */
+export function assetResponse(file: BunFile, contentType: string): Response {
+  return new Response(file, {
+    headers: {
+      ...SECURITY_HEADERS,
+      'Content-Type': contentType,
+      'Cache-Control': 'no-cache',
+    },
+  });
+}
+
+/** Server-sent event stream. Never cached, and sent with the security headers. */
+export function eventStreamResponse(body: ReadableStream<Uint8Array>): Response {
+  return new Response(body, {
+    headers: {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
   });
 }

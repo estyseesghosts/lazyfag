@@ -8,6 +8,8 @@ export interface RepoRow {
   readonly repo: Repo;
   readonly ownership: Ownership;
   readonly depth: number;
+  /** Plain-text figures summary, already formatted by the server. */
+  readonly figures: string;
 }
 
 /** Everything the dashboard renders. */
@@ -81,6 +83,7 @@ function repoRow(row: RepoRow): RawHtml {
     <td class="repo-cell">
       <div class="repo-name">${indent}<span>${row.repo.id}</span> ${kindBadges(row.repo)}</div>
       <div class="mono muted path">${path}</div>
+      <div class="muted" data-figures="${row.repo.id}">${row.figures}</div>
     </td>
     <td>${remoteCell(row.repo)}</td>
     <td>${ownershipCell(row.ownership)}</td>
@@ -125,6 +128,7 @@ export function renderHome(model: HomeModel): RawHtml {
     ${warningsSection(model.warnings)}
     ${body}
   </main>
+  <script src="/assets/dashboard.js" defer></script>
 </body>
 </html>`;
 }

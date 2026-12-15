@@ -15,6 +15,7 @@ export interface StartedServer {
  */
 export async function startServer(config: AppConfig): Promise<StartedServer> {
   const state = await createState(config);
+  state.monitor.start();
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: config.port,

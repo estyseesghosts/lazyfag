@@ -59,6 +59,7 @@ describe('handleRequest', () => {
   });
 
   afterAll(async () => {
+    state.monitor.dispose();
     await rm(root, { recursive: true, force: true });
     await rm(cacheDir, { recursive: true, force: true });
   });

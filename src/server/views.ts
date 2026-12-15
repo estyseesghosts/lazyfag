@@ -57,7 +57,7 @@ export function toApiView(state: AppState, repo: Repo): RepoApiView {
 /** All repositories, grouped roots first with their children after them. */
 export function allRepoViews(state: AppState): RepoApiView[] {
   const views: RepoApiView[] = [];
-  for (const group of state.groups) {
+  for (const group of state.monitor.groupList()) {
     views.push(toApiView(state, group.root));
     for (const child of group.children) {
       views.push(toApiView(state, child));
