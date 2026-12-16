@@ -92,6 +92,22 @@ describe('handleRequest', () => {
     expect(response.headers.get('content-type')).toContain('text/css');
   });
 
+  test('serves the write client as a script from this origin', async () => {
+    const response = await handleRequest(request('/assets/writes.js'), state);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/javascript');
+    expect(await response.text()).toContain('X-CSRF-Token');
+  });
+
+  test('every page carries the CSRF token that the write routes check', async () => {
+    for (const path of ['/', '/repos/alpha-git/status']) {
+      const response = await handleRequest(request(path), state);
+      const markup = await response.text();
+      const match = /<meta name="csrf-token" content="([^"]+)">/.exec(markup);
+      expect(match?.[1]).toBe(state.csrfToken);
+    }
+  });
+
   test('serves the design tokens and the vendored Geist fonts from this origin', async () => {
     const tokens = await handleRequest(request('/assets/tokens.css'), state);
     expect(tokens.status).toBe(200);

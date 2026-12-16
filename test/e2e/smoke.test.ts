@@ -19,6 +19,15 @@ import type { AppConfig } from '../../src/config.ts';
 import { type StartedServer, startServer } from '../../src/server/server.ts';
 import { buildFixtures } from '../fixtures/build.ts';
 
+declare global {
+  interface Window {
+    /** The write client served from /assets/writes.js. */
+    lazyfagWrites?: {
+      undo(repoId: string): Promise<unknown>;
+    };
+  }
+}
+
 const SHORT_TIMEOUT = 30_000;
 
 /** Pages every appearance must render with the design tokens applied. */
@@ -264,6 +273,41 @@ describe('browser', () => {
       );
     });
   }
+
+  test(
+    'the write client posts with the page token and a refused undo says why',
+    async () => {
+      const { context, page, errors } = await open('dark', '/repos/alpha-git/status');
+      try {
+        const outcome = await page.evaluate(async () => {
+          const writes = window.lazyfagWrites;
+          if (writes === undefined) {
+            return { loaded: false, message: '', status: 0 };
+          }
+          try {
+            await writes.undo('alpha-git');
+            return { loaded: true, message: 'no error', status: 200 };
+          } catch (error) {
+            const failure = error as { message?: string; status?: number };
+            return { loaded: true, message: failure.message ?? '', status: failure.status ?? 0 };
+          }
+        });
+        expect(outcome.loaded).toBe(true);
+        expect(outcome.status).toBe(409);
+        expect(outcome.message).toContain('nothing to undo');
+        // The browser logs every non-2xx response as a console error; this refusal is the one expected.
+        const unexpected = errors.filter(
+          (text) =>
+            text !==
+            'Failed to load resource: the server responded with a status of 409 (Conflict)',
+        );
+        expect(unexpected).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    },
+    SHORT_TIMEOUT,
+  );
 
   test(
     'list and view keys move focus and switch views',

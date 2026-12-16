@@ -310,7 +310,7 @@ export function renderRepoWindow(
     {
       title: `${model.repo.id}, ${VIEW_LABELS[model.view]}`,
       csrfToken,
-      scripts: ['keys'],
+      scripts: ['keys', 'writes'],
     },
     html`<main class="win is-key">
     <header class="frame">
