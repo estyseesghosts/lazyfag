@@ -20,6 +20,7 @@ const ASSETS: Readonly<Record<string, { readonly file: string; readonly type: st
   '/assets/app.css': { file: 'app.css', type: 'text/css; charset=utf-8' },
   '/assets/tokens.css': { file: 'tokens.css', type: 'text/css; charset=utf-8' },
   '/assets/dashboard.js': { file: 'dashboard.js', type: 'text/javascript; charset=utf-8' },
+  '/assets/keys.js': { file: 'keys.js', type: 'text/javascript; charset=utf-8' },
   '/assets/fonts/Geist-VariableFont_wght.ttf': {
     file: 'fonts/Geist-VariableFont_wght.ttf',
     type: 'font/ttf',

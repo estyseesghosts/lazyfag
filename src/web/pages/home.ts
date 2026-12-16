@@ -7,6 +7,7 @@ import type { Ownership } from '../../domain/ownership.ts';
 import type { Repo } from '../../domain/repo.ts';
 import type { RepoCells } from '../cells.ts';
 import { html, type RawHtml } from '../html.ts';
+import { renderHelp } from './help.ts';
 
 /** One row of the dashboard, with indentation for related repositories. */
 export interface RepoRow {
@@ -160,7 +161,7 @@ function repoRow(row: RepoRow): RawHtml {
   const indent = row.depth > 0 ? html`<span class="indent" aria-hidden="true">└ </span>` : '';
   return html`<tr data-repo="${row.repo.id}">
     <td class="repo-cell">
-      <div class="repo-name">${indent}<a href="${repoHref(row.repo.id)}">${row.repo.id}</a> ${kindBadges(row.repo)}</div>
+      <div class="repo-name">${indent}<a data-list-item href="${repoHref(row.repo.id)}">${row.repo.id}</a> ${kindBadges(row.repo)}</div>
       <div class="path">${path}</div>
     </td>
     <td>${remoteCell(row.repo)}</td>
@@ -175,7 +176,7 @@ function filterField(filter: DashboardFilter): RawHtml {
   return html`<form class="toolbar" method="get" action="/" role="search">
     <label class="filter-field">
       <span class="visually-hidden">Filter by name</span>
-      <input class="field" type="search" name="q" value="${filter.query}" placeholder="Filter by name" autocomplete="off">
+      <input id="filter" class="field" type="search" name="q" value="${filter.query}" placeholder="Filter by name" autocomplete="off">
     </label>
     ${filter.verdict === null ? html`` : html`<input type="hidden" name="verdict" value="${filter.verdict}">`}
     ${filter.kind === null ? html`` : html`<input type="hidden" name="kind" value="${filter.kind}">`}
@@ -247,6 +248,8 @@ export function renderHome(model: HomeModel): RawHtml {
     </div>
     ${statusLine(model)}
   </main>
+  ${renderHelp(['dashboard'])}
+  <script src="/assets/keys.js" defer></script>
   <script src="/assets/dashboard.js" defer></script>
 </body>
 </html>`;

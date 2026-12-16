@@ -396,7 +396,7 @@ body {
   margin: 0;
 }
 
-.source-list a {
+.source-link {
   border-radius: 6px;
   color: var(--ink-muted);
   display: block;
@@ -404,18 +404,17 @@ body {
   text-decoration: none;
 }
 
-.source-list a[aria-current="page"] {
+.source-link[aria-current="page"] {
   background: var(--chosen-fill);
   color: var(--chosen-ink);
 }
 
-.source-list a:hover {
+.source-link:hover {
   background: var(--hover-fill);
 }
 
-.log td {
+.log-table tr {
   height: 26px;
-  padding-block: 0;
 }
 
 .graph-cell {
@@ -461,7 +460,7 @@ body {
   padding: 0;
 }
 
-.file-list a {
+.file-link {
   color: var(--ink-muted);
   display: block;
   font-size: 13px;
@@ -481,28 +480,32 @@ body {
   width: 100%;
 }
 
-.diff td {
+.diff-table tr {
   height: 22px;
-  padding: 0 6px;
-  vertical-align: middle;
 }
 
-.diff .hunk td {
+.diff-table .line-no,
+.diff-table .glyph,
+.diff-table .code {
+  padding-inline: 6px;
+}
+
+.diff-table .hunk {
   color: var(--ink-dim);
   height: 26px;
 }
 
-.diff .line-no {
+.diff-table .line-no {
   color: var(--ink-dim);
   text-align: end;
   width: 1%;
 }
 
-.diff .glyph {
+.diff-table .glyph {
   width: 1%;
 }
 
-.diff .code {
+.diff-table .code {
   white-space: pre;
 }
 
@@ -516,4 +519,82 @@ body {
 
 .diff-line.is-note .code {
   color: var(--ink-dim);
+}
+
+/* Help panel */
+
+.help {
+  background: var(--floating);
+  border: 0;
+  border-radius: 10px;
+  box-shadow: var(--shadow-floating);
+  color: var(--ink);
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 0;
+}
+
+.help::backdrop {
+  background: var(--scrim);
+}
+
+.help-frame {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.help h2 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.help h3 {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  margin: 8px 0 4px;
+}
+
+.help-keys {
+  column-gap: 16px;
+  display: grid;
+  font-size: 13px;
+  grid-template-columns: max-content 1fr;
+  margin: 0;
+  row-gap: 4px;
+}
+
+.help-keys dt {
+  white-space: nowrap;
+}
+
+.help-keys dd {
+  margin: 0;
+}
+
+.help kbd {
+  border: 1px solid var(--control-outline);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  margin-inline-end: 4px;
+  padding: 0 5px;
+}
+
+.help-close {
+  justify-self: end;
+}
+
+.help-close button {
+  background: var(--action-fill, transparent);
+  border: 1px solid var(--control-outline);
+  border-radius: 6px;
+  color: var(--ink);
+  font: inherit;
+  padding: 4px 12px;
+}
+
+.help-close button:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
 }

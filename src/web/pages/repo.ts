@@ -21,6 +21,7 @@ import type {
 } from '../../domain/views.ts';
 import { formatAge } from '../format.ts';
 import { html, type RawHtml, raw } from '../html.ts';
+import { renderHelp } from './help.ts';
 
 const VIEW_LABELS: Readonly<Record<RepoView, string>> = {
   status: 'Status',
@@ -115,7 +116,7 @@ function logEntryRow(entry: LogEntry, nowMs: number): RawHtml {
   const flags = [entry.mine ? 'mine' : '', entry.unpushed ? 'not pushed' : ''].filter(
     (item) => item !== '',
   );
-  return html`<tr>
+  return html`<tr data-list-item tabindex="0">
     <td class="graph-cell">${graphSvg(entry.graph)}</td>
     <td class="subject">${entry.subject}${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
     <td>${entry.authorName}</td>
@@ -139,14 +140,14 @@ function logView(model: RepoWindowModel, nowMs: number): RawHtml {
     ? repoViewHref(model.repo.id, 'log', `?page=${model.logPage + 1}`)
     : null;
   return html`
-    <table class="table log">
+    <table class="table log-table">
       <thead><tr><th scope="col">Graph</th><th scope="col">Subject</th><th scope="col">Author</th><th scope="col">${model.vcs === 'jj' ? 'Change' : 'Commit'}</th><th scope="col">Age</th><th scope="col">Flags</th></tr></thead>
       <tbody>${page.entries.map((entry) => logEntryRow(entry, nowMs))}</tbody>
     </table>
     <nav class="pager" aria-label="Log pages">
-      ${newer === null ? '' : html`<a href="${newer}">Newer</a>`}
+      ${newer === null ? '' : html`<a data-action="log.newerPage" href="${newer}">Newer</a>`}
       <span class="muted">Page ${model.logPage}</span>
-      ${older === null ? '' : html`<a href="${older}">Older</a>`}
+      ${older === null ? '' : html`<a data-action="log.olderPage" href="${older}">Older</a>`}
     </nav>
   `;
 }
@@ -168,9 +169,9 @@ function diffPatch(file: DiffFile): RawHtml {
   }
   return html`
     ${file.hunks.map(
-      (hunk) => html`<table class="diff">
+      (hunk) => html`<table class="diff-table">
         <tbody>
-          <tr class="hunk"><td colspan="4" class="mono">${hunk.header}</td></tr>
+          <tr class="hunk" data-hunk tabindex="-1"><td colspan="4" class="mono">${hunk.header}</td></tr>
           ${hunk.lines.map((line) => diffLine(line))}
         </tbody>
       </table>`,
@@ -190,7 +191,7 @@ function diffView(model: RepoWindowModel): RawHtml {
       ? html`<p class="empty">No changed files.</p>`
       : html`<ul class="file-list">${data.files.map(
           (file) => html`<li class="${data.selectedPath === file.path ? 'is-current' : ''}">
-            <a href="${`${base}&file=${encodeURIComponent(file.path)}`}"><span class="verdict">${file.state}</span> <span class="path">${file.path}</span></a>
+            <a class="file-link" data-list-item href="${`${base}&file=${encodeURIComponent(file.path)}`}"><span class="verdict">${file.state}</span> <span class="path">${file.path}</span></a>
           </li>`,
         )}</ul>`;
   return html`
@@ -295,7 +296,7 @@ function content(model: RepoWindowModel, nowMs: number): RawHtml {
 export function renderRepoWindow(model: RepoWindowModel, nowMs: number): RawHtml {
   const sources = REPO_VIEWS.map((view) => {
     const current = view === model.view;
-    return html`<li><a href="${repoViewHref(model.repo.id, view)}"${current ? raw(' aria-current="page"') : ''}>${VIEW_LABELS[view]}</a></li>`;
+    return html`<li><a class="source-link" href="${repoViewHref(model.repo.id, view)}"${current ? raw(' aria-current="page"') : ''}>${VIEW_LABELS[view]}</a></li>`;
   });
   return html`<main class="win is-key">
     <header class="frame">
@@ -316,5 +317,7 @@ export function renderRepoWindow(model: RepoWindowModel, nowMs: number): RawHtml
       <span>${model.repo.worktreePath ?? model.repo.gitDir}</span>
       <span>Read only</span>
     </footer>
-  </main>`;
+  </main>
+  ${renderHelp(model.view === 'log' ? ['window', 'log'] : model.view === 'diff' ? ['window', 'diff'] : ['window'])}
+  <script src="/assets/keys.js" defer></script>`;
 }

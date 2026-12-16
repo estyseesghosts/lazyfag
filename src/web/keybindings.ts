@@ -1,0 +1,145 @@
+/**
+ * The keybinding table: the single source of truth for every key the web UI
+ * handles. The help panel and docs/keybindings.md are both generated from it,
+ * and public/keys.js dispatches on its action ids. Only bindings the UI
+ * implements belong here.
+ *
+ * Vocabulary follows lazygit (private-gitignore/lazygit,
+ * pkg/config/user_config.go, GetDefaultConfig) and lazyjj
+ * (private-gitignore/lazyjj/docs/keybindings.md) where it is sane. Keys that
+ * browsers reserve are never used; see FORBIDDEN_KEYS.
+ */
+
+/** Where a binding applies. "global" bindings work on every page. */
+export type KeyScope = 'global' | 'dashboard' | 'window' | 'log' | 'diff';
+
+/** One binding. `keys` are DOM KeyboardEvent.key values; `action` is the id keys.js dispatches on. */
+export interface KeyBinding {
+  readonly scope: KeyScope;
+  readonly keys: readonly string[];
+  readonly action: string;
+  readonly description: string;
+  /** Where the binding comes from: a lazygit or lazyjj default, or the design. */
+  readonly reference: string;
+}
+
+/** Scope headings, in the order the help panel and the docs use them. */
+export const SCOPE_TITLES: Readonly<Record<KeyScope, string>> = {
+  global: 'Everywhere',
+  dashboard: 'Dashboard',
+  window: 'Repository window',
+  log: 'Log',
+  diff: 'Diff',
+};
+
+/** Scopes in display order. */
+export const SCOPE_ORDER: readonly KeyScope[] = ['global', 'dashboard', 'window', 'log', 'diff'];
+
+/** The table. Keep it sorted by scope, then by the order a reader scans it. */
+export const KEY_BINDINGS: readonly KeyBinding[] = [
+  {
+    scope: 'global',
+    keys: ['?'],
+    action: 'help.toggle',
+    description: 'Show or hide the keys for this screen',
+    reference: 'lazygit OptionMenu "?"',
+  },
+  {
+    scope: 'global',
+    keys: ['Escape'],
+    action: 'help.close',
+    description: 'Close the help panel, or clear the filter',
+    reference: 'lazygit Return "<esc>"',
+  },
+  {
+    scope: 'global',
+    keys: ['j', 'ArrowDown'],
+    action: 'list.next',
+    description: 'Move to the next row or item',
+    reference: 'lazygit NextItemAlt "j" and NextItem "<down>"',
+  },
+  {
+    scope: 'global',
+    keys: ['k', 'ArrowUp'],
+    action: 'list.previous',
+    description: 'Move to the previous row or item',
+    reference: 'lazygit PrevItemAlt "k" and PrevItem "<up>"',
+  },
+  {
+    scope: 'dashboard',
+    keys: ['/'],
+    action: 'filter.focus',
+    description: 'Focus the filter field',
+    reference: 'lazygit StartSearch "/"',
+  },
+  {
+    scope: 'window',
+    keys: ['['],
+    action: 'window.previousView',
+    description: 'Show the previous view in the source list',
+    reference: 'lazygit PrevTab "["',
+  },
+  {
+    scope: 'window',
+    keys: [']'],
+    action: 'window.nextView',
+    description: 'Show the next view in the source list',
+    reference: 'lazygit NextTab "]"',
+  },
+  {
+    scope: 'log',
+    keys: [','],
+    action: 'log.newerPage',
+    description: 'Show the newer page of commits',
+    reference: 'lazygit PrevPage ","',
+  },
+  {
+    scope: 'log',
+    keys: ['.'],
+    action: 'log.olderPage',
+    description: 'Show the older page of commits',
+    reference: 'lazygit NextPage "."',
+  },
+  {
+    scope: 'diff',
+    keys: ['n'],
+    action: 'diff.nextHunk',
+    description: 'Move to the next hunk',
+    reference: 'design section 6; lazygit NextMatch "n" is search',
+  },
+  {
+    scope: 'diff',
+    keys: ['p'],
+    action: 'diff.previousHunk',
+    description: 'Move to the previous hunk',
+    reference: 'design section 6; no lazygit default',
+  },
+];
+
+/**
+ * Keys no binding may use, because the browser or the host system reserves
+ * them: Ctrl or Cmd with T, W, L, R, F, P, D, N, K, S, U, Tab and Space; F5, F6,
+ * F11, F12; Alt with Left or Right; Backspace; and plain Space, which scrolls.
+ * Modifier combinations are rejected by the sync test, and the bare keys below
+ * are the ones that would collide without a modifier.
+ */
+export const FORBIDDEN_KEYS: readonly string[] = [' ', 'Backspace', 'F5', 'F6', 'F11', 'F12'];
+
+/** Bindings that apply on one page: the global ones plus the page's own scope. */
+export function bindingsFor(scope: KeyScope): readonly KeyBinding[] {
+  return KEY_BINDINGS.filter((binding) => binding.scope === 'global' || binding.scope === scope);
+}
+
+/** Readable label for one key, as shown to people. */
+export function keyLabel(key: string): string {
+  switch (key) {
+    case 'ArrowDown':
+      return 'Down';
+    case 'ArrowUp':
+      return 'Up';
+    case 'Escape':
+      return 'Esc';
+    default:
+      return key;
+  }
+}
