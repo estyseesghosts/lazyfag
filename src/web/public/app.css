@@ -376,3 +376,144 @@ body {
 .table a:focus-visible {
   box-shadow: var(--focus-glow);
 }
+
+/* Repository window */
+
+.facts {
+  column-gap: 16px;
+  display: grid;
+  font-size: 13px;
+  grid-template-columns: max-content 1fr;
+  margin: 0 0 12px;
+  row-gap: 4px;
+}
+
+.facts dt {
+  color: var(--ink-dim);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.source-list a {
+  border-radius: 6px;
+  color: var(--ink-muted);
+  display: block;
+  padding: 4px 8px;
+  text-decoration: none;
+}
+
+.source-list a[aria-current="page"] {
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+}
+
+.source-list a:hover {
+  background: var(--hover-fill);
+}
+
+.log td {
+  height: 26px;
+  padding-block: 0;
+}
+
+.graph-cell {
+  padding-inline: 4px;
+  width: 1%;
+}
+
+.graph {
+  display: block;
+  overflow: visible;
+}
+
+.graph .lane {
+  stroke: var(--structure);
+  stroke-width: 1.5;
+}
+
+.graph .node {
+  fill: var(--ink);
+}
+
+.subject {
+  white-space: nowrap;
+}
+
+.pager {
+  align-items: center;
+  display: flex;
+  font-size: 13px;
+  gap: 12px;
+  margin-block-start: 12px;
+}
+
+.diff-layout {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(160px, 260px) minmax(0, 1fr);
+}
+
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file-list a {
+  color: var(--ink-muted);
+  display: block;
+  font-size: 13px;
+  padding: 3px 6px;
+  text-decoration: none;
+}
+
+.file-list li.is-current a {
+  color: var(--ink);
+}
+
+.diff {
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  margin-block-end: 12px;
+  width: 100%;
+}
+
+.diff td {
+  height: 22px;
+  padding: 0 6px;
+  vertical-align: middle;
+}
+
+.diff .hunk td {
+  color: var(--ink-dim);
+  height: 26px;
+}
+
+.diff .line-no {
+  color: var(--ink-dim);
+  text-align: end;
+  width: 1%;
+}
+
+.diff .glyph {
+  width: 1%;
+}
+
+.diff .code {
+  white-space: pre;
+}
+
+.diff-line.is-add .glyph {
+  color: var(--signal-running-text);
+}
+
+.diff-line.is-del .glyph {
+  color: var(--signal-failed-text);
+}
+
+.diff-line.is-note .code {
+  color: var(--ink-dim);
+}

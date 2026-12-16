@@ -1,8 +1,13 @@
 /** HTTP routing for the dashboard, the read-only API and the event stream. */
 import { join } from 'node:path';
+import type { Repo } from '../domain/repo.ts';
+import { REPO_VIEWS, type RepoView } from '../domain/repoWindow.ts';
+import { isJjChangeId } from '../vcs/revision.ts';
 import { renderHome } from '../web/pages/home.ts';
+import { renderRepoWindow } from '../web/pages/repo.ts';
 import { dashboardModel, parseDashboardFilter } from './dashboard.ts';
 import { handleEvents } from './events.ts';
+import { loadEvolog, loadRepoWindow, parseRepoWindowQuery } from './repoWindow.ts';
 import { assetResponse, htmlResponse, jsonResponse, textResponse } from './respond.ts';
 import { fetchSiteAllowed, hostAllowed, methodAllowed } from './security.ts';
 import type { AppState } from './state.ts';
@@ -56,6 +61,27 @@ async function route(request: Request, url: URL, state: AppState): Promise<Respo
     const model = dashboardModel(state, parseDashboardFilter(url), Date.now());
     return htmlResponse(renderHome(model).markup);
   }
+  const windowMatch = /^\/repos\/([^/]+)\/([a-z]+)$/.exec(url.pathname);
+  if (windowMatch !== null) {
+    const repo = findRepo(state, decodeURIComponent(windowMatch[1] ?? ''));
+    const view = (REPO_VIEWS as readonly string[]).includes(windowMatch[2] ?? '')
+      ? (windowMatch[2] as RepoView)
+      : null;
+    if (repo === undefined || view === null) {
+      return textResponse('Not found', 404);
+    }
+    const model = await loadRepoWindow(state, repo, view, parseRepoWindowQuery(url));
+    return htmlResponse(renderRepoWindow(model, Date.now()).markup);
+  }
+  const evologMatch = /^\/api\/repos\/([^/]+)\/evolog$/.exec(url.pathname);
+  if (evologMatch !== null) {
+    const repo = findRepo(state, decodeURIComponent(evologMatch[1] ?? ''));
+    const change = url.searchParams.get('change') ?? '';
+    if (repo === undefined || repo.jj === null || !isJjChangeId(change)) {
+      return textResponse('Not found', 404);
+    }
+    return jsonResponse(await loadEvolog(repo, change));
+  }
   const asset = ASSETS[url.pathname];
   if (asset !== undefined) {
     const file = Bun.file(join(PUBLIC_DIR, asset.file));
@@ -95,4 +121,9 @@ export async function handleRequest(request: Request, state: AppState): Promise<
     return new Response(null, response);
   }
   return response;
+}
+
+/** The repository with this id, if the monitor knows it. Ids are never built from request text beyond this lookup. */
+function findRepo(state: AppState, id: string): Repo | undefined {
+  return state.monitor.repoList().find((repo) => repo.id === id);
 }
