@@ -1,7 +1,13 @@
 /**
- * Headless browser smoke tests: dashboard, repository window and help panel in
- * both appearances. Runs with `bun run e2e`. Chromium is the cached build used
- * by Playwright; the browser is never shown (headless only).
+ * Headless browser tests: every page in both appearances, the repository
+ * window's views, the help panel and the keyboard flows. Runs with
+ * `bun run e2e`. Chromium is the cached build used by Playwright; the browser
+ * is never shown (headless only).
+ *
+ * Markup checks alone let a page with no stylesheet pass, so every page is
+ * also checked for what the browser computed: the document type, the loaded
+ * stylesheets, the body and frame colours from the design tokens, and the
+ * Geist font face actually loaded.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -14,6 +20,25 @@ import { type StartedServer, startServer } from '../../src/server/server.ts';
 import { buildFixtures } from '../fixtures/build.ts';
 
 const SHORT_TIMEOUT = 30_000;
+
+/** Pages every appearance must render with the design tokens applied. */
+const STYLED_PAGES: readonly string[] = [
+  '/',
+  '/repos/alpha-git/status',
+  '/repos/alpha-git/log',
+  '/repos/alpha-git/diff',
+  '/repos/alpha-git/refs',
+  '/repos/alpha-git/worktrees',
+  '/repos/alpha-git/operations',
+];
+
+/** Computed colours the design tokens resolve to, per appearance (tokens.css). */
+const EXPECTED: Readonly<
+  Record<'dark' | 'light', { content: string; ink: string; frame: string }>
+> = {
+  dark: { content: 'rgb(0, 0, 0)', ink: 'rgb(255, 255, 255)', frame: 'rgb(12, 12, 16)' },
+  light: { content: 'rgb(255, 255, 255)', ink: 'rgb(10, 10, 14)', frame: 'rgb(241, 241, 244)' },
+};
 
 /** A free localhost port. The server's host check needs the port before it binds. */
 function freePort(): Promise<number> {
@@ -39,7 +64,54 @@ async function waitForCurrentView(page: Page, label: string): Promise<void> {
   );
 }
 
-describe('browser smoke', () => {
+interface ComputedFacts {
+  readonly doctype: string;
+  readonly stylesheets: number;
+  readonly background: string;
+  readonly ink: string;
+  readonly frameBackground: string | null;
+  readonly fontFamily: string;
+  readonly geistLoaded: boolean;
+  readonly csrfToken: string | null;
+}
+
+/** Reads what the browser actually computed for the page, not what the markup asks for. */
+async function computedFacts(page: Page): Promise<ComputedFacts> {
+  await page.evaluate(() => document.fonts.ready);
+  return page.evaluate(() => {
+    const body = getComputedStyle(document.body);
+    const frame = document.querySelector('.frame');
+    const geist = [...document.fonts].some(
+      (face) => face.family.replaceAll('"', '') === 'Geist' && face.status === 'loaded',
+    );
+    return {
+      doctype: document.doctype?.name ?? '',
+      stylesheets: [...document.styleSheets].filter((sheet) => sheet.cssRules.length > 0).length,
+      background: body.backgroundColor,
+      ink: body.color,
+      frameBackground: frame === null ? null : getComputedStyle(frame).backgroundColor,
+      fontFamily: body.fontFamily,
+      geistLoaded: geist,
+      csrfToken: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? null,
+    };
+  });
+}
+
+/** Asserts that a page is a complete document whose computed look matches the tokens of one appearance. */
+function expectTokenStyling(facts: ComputedFacts, scheme: 'dark' | 'light'): void {
+  const expected = EXPECTED[scheme];
+  expect(facts.doctype).toBe('html');
+  expect(facts.stylesheets).toBeGreaterThanOrEqual(2);
+  expect(facts.background).toBe(expected.content);
+  expect(facts.ink).toBe(expected.ink);
+  expect(facts.frameBackground).toBe(expected.frame);
+  expect(facts.fontFamily).toContain('Geist');
+  expect(facts.geistLoaded).toBe(true);
+  expect(facts.csrfToken).not.toBeNull();
+  expect(facts.csrfToken?.length ?? 0).toBeGreaterThanOrEqual(32);
+}
+
+describe('browser', () => {
   let root: string;
   let cacheDir: string;
   let started: StartedServer;
@@ -92,18 +164,34 @@ describe('browser smoke', () => {
 
   for (const scheme of ['dark', 'light'] as const) {
     describe(`${scheme} appearance`, () => {
+      for (const path of STYLED_PAGES) {
+        test(
+          `${path} is a complete document styled with the tokens`,
+          async () => {
+            const { context, page, errors } = await open(scheme, path);
+            try {
+              await page.waitForSelector('.frame', { state: 'visible' });
+              expectTokenStyling(await computedFacts(page), scheme);
+              expect(errors).toEqual([]);
+            } finally {
+              await context.close();
+            }
+          },
+          SHORT_TIMEOUT,
+        );
+      }
+
       test(
-        'the dashboard lists repositories with cells, uses the tokens and loads Geist',
+        'the dashboard lists repositories with cells and no inline styles',
         async () => {
           const { context, page, errors } = await open(scheme, '/');
           try {
             await page.waitForSelector('table.table tr[data-repo]', { state: 'visible' });
-            const fontLoaded = await page.evaluate(() => document.fonts.check('14px Geist'));
-            expect(fontLoaded).toBe(true);
-            const background = await page.evaluate(
-              () => getComputedStyle(document.body).backgroundColor,
-            );
-            expect(background).toBe(scheme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)');
+            const cellText = await page
+              .locator('tr[data-repo] [data-cell="size"]')
+              .first()
+              .textContent();
+            expect((cellText ?? '').trim().length).toBeGreaterThan(0);
             const inlineStyles = await page.evaluate(
               () => document.querySelectorAll('[style]').length,
             );
@@ -117,12 +205,22 @@ describe('browser smoke', () => {
       );
 
       test(
-        'the repository window shows its log with graph markup',
+        'the repository window shows its log with graph markup and a laid-out graph',
         async () => {
           const { context, page, errors } = await open(scheme, '/repos/alpha-git/log');
           try {
             await page.waitForSelector('table.log-table svg.graph', { state: 'visible' });
             await waitForCurrentView(page, 'Log');
+            const graphWidth = await page
+              .locator('table.log-table svg.graph')
+              .first()
+              .evaluate((element) => element.getBoundingClientRect().width);
+            expect(graphWidth).toBeGreaterThan(0);
+            const nodeFill = await page
+              .locator('table.log-table circle.node')
+              .first()
+              .evaluate((element) => getComputedStyle(element).fill);
+            expect(nodeFill).not.toBe('none');
             expect(errors).toEqual([]);
           } finally {
             await context.close();
@@ -142,6 +240,10 @@ describe('browser smoke', () => {
             await page.waitForFunction(
               () => document.getElementById('help')?.hasAttribute('open') === true,
             );
+            const panelBox = await page
+              .locator('#help')
+              .evaluate((element) => element.getBoundingClientRect().width);
+            expect(panelBox).toBeGreaterThan(0);
             for (let index = 0; index < 12; index += 1) {
               await page.keyboard.press('Tab');
               const inside = await page.evaluate(() => {
@@ -192,9 +294,7 @@ describe('browser smoke', () => {
         const focusedId = await page.evaluate(() => document.activeElement?.id ?? '');
         expect(focusedId).toBe('filter');
         await page.keyboard.press('Escape');
-        await page.waitForURL(
-          (url) => !url.searchParams.has('q') || url.searchParams.get('q') === '',
-        );
+        await page.waitForURL((url) => (url.searchParams.get('q') ?? '') === '');
         const value = await page.locator('#filter').inputValue();
         expect(value).toBe('');
       } finally {

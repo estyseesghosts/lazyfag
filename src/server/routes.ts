@@ -61,7 +61,7 @@ async function route(request: Request, url: URL, state: AppState): Promise<Respo
   }
   if (url.pathname === '/') {
     const model = dashboardModel(state, parseDashboardFilter(url), Date.now());
-    return htmlResponse(renderHome(model).markup);
+    return htmlResponse(renderHome(model, state.csrfToken).markup);
   }
   const windowMatch = /^\/repos\/([^/]+)\/([a-z]+)$/.exec(url.pathname);
   if (windowMatch !== null) {
@@ -73,7 +73,7 @@ async function route(request: Request, url: URL, state: AppState): Promise<Respo
       return textResponse('Not found', 404);
     }
     const model = await loadRepoWindow(state, repo, view, parseRepoWindowQuery(url));
-    return htmlResponse(renderRepoWindow(model, Date.now()).markup);
+    return htmlResponse(renderRepoWindow(model, Date.now(), state.csrfToken).markup);
   }
   const evologMatch = /^\/api\/repos\/([^/]+)\/evolog$/.exec(url.pathname);
   if (evologMatch !== null) {

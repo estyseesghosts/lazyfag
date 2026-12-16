@@ -8,6 +8,7 @@ import type { Repo } from '../../domain/repo.ts';
 import type { RepoCells } from '../cells.ts';
 import { html, type RawHtml } from '../html.ts';
 import { renderHelp } from './help.ts';
+import { renderPage } from './shell.ts';
 
 /** One row of the dashboard, with indentation for related repositories. */
 export interface RepoRow {
@@ -222,19 +223,11 @@ function statusLine(model: HomeModel): RawHtml {
   </footer>`;
 }
 
-/** Renders the dashboard. Pure: all data comes from the model. */
-export function renderHome(model: HomeModel): RawHtml {
-  return html`<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Repositories, lazyfag</title>
-  <link rel="stylesheet" href="/assets/tokens.css">
-  <link rel="stylesheet" href="/assets/app.css">
-</head>
-<body>
-  <main class="win is-key">
+/** Renders the dashboard inside the shared page shell. Pure: all data comes from the model. */
+export function renderHome(model: HomeModel, csrfToken: string): RawHtml {
+  return renderPage(
+    { title: 'Repositories', csrfToken, scripts: ['keys', 'dashboard'] },
+    html`<main class="win is-key">
     <header class="frame">
       <div class="title-row"><span>Repositories</span><span class="app"> — lazyfag</span></div>
       ${filterField(model.filter)}
@@ -248,9 +241,6 @@ export function renderHome(model: HomeModel): RawHtml {
     </div>
     ${statusLine(model)}
   </main>
-  ${renderHelp(['dashboard'])}
-  <script src="/assets/keys.js" defer></script>
-  <script src="/assets/dashboard.js" defer></script>
-</body>
-</html>`;
+  ${renderHelp(['dashboard'])}`,
+  );
 }

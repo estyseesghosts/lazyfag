@@ -22,6 +22,7 @@ import type {
 import { formatAge } from '../format.ts';
 import { html, type RawHtml, raw } from '../html.ts';
 import { renderHelp } from './help.ts';
+import { renderPage } from './shell.ts';
 
 const VIEW_LABELS: Readonly<Record<RepoView, string>> = {
   status: 'Status',
@@ -295,13 +296,23 @@ function content(model: RepoWindowModel, nowMs: number): RawHtml {
   }
 }
 
-/** Renders one repository window for the requested view. */
-export function renderRepoWindow(model: RepoWindowModel, nowMs: number): RawHtml {
+/** Renders one repository window for the requested view, inside the shared page shell. */
+export function renderRepoWindow(
+  model: RepoWindowModel,
+  nowMs: number,
+  csrfToken: string,
+): RawHtml {
   const sources = REPO_VIEWS.map((view) => {
     const current = view === model.view;
     return html`<li><a class="source-link" href="${repoViewHref(model.repo.id, view)}"${current ? raw(' aria-current="page"') : ''}>${VIEW_LABELS[view]}</a></li>`;
   });
-  return html`<main class="win is-key">
+  return renderPage(
+    {
+      title: `${model.repo.id}, ${VIEW_LABELS[model.view]}`,
+      csrfToken,
+      scripts: ['keys'],
+    },
+    html`<main class="win is-key">
     <header class="frame">
       <div class="title-row">
         <h1>${model.repo.id} <span class="badge">${model.vcs}</span></h1>
@@ -321,6 +332,6 @@ export function renderRepoWindow(model: RepoWindowModel, nowMs: number): RawHtml
       <span>Read only</span>
     </footer>
   </main>
-  ${renderHelp(model.view === 'log' ? ['window', 'log'] : model.view === 'diff' ? ['window', 'diff'] : ['window'])}
-  <script src="/assets/keys.js" defer></script>`;
+  ${renderHelp(model.view === 'log' ? ['window', 'log'] : model.view === 'diff' ? ['window', 'diff'] : ['window'])}`,
+  );
 }
