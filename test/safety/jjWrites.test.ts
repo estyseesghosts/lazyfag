@@ -620,6 +620,10 @@ const REBASE_CASES: readonly RebaseCase[] = [
     }),
   },
   {
+    name: 'abandon lists the descendants that jj reparents, and not the abandoned change',
+    body: (ids) => ({ kind: 'jj-abandon', revision: ids.second }),
+  },
+  {
     name: 'before inserts a change and rewrites the change it sits in front of',
     body: (ids) => ({
       kind: 'jj-rebase',
@@ -632,7 +636,7 @@ const REBASE_CASES: readonly RebaseCase[] = [
   },
 ];
 
-describe('jj rebase preview lists exactly the changes jj rewrites', () => {
+describe('jj rewrite preview lists exactly the changes jj rewrites', () => {
   let envs: Env[] = [];
 
   beforeEach(() => {
@@ -668,8 +672,9 @@ describe('jj rebase preview lists exactly the changes jj rewrites', () => {
         const outcome = await env.gateway.executeJj(env.repo, descriptor, confirm.token);
         expect(outcome.status).toBe('done');
         const after = await commitIdsByChange(env.path);
+        // A change that is gone afterwards was abandoned, not rewritten, so only the changes still present count.
         const rewritten = [...before.keys()]
-          .filter((change) => before.get(change) !== after.get(change))
+          .filter((change) => after.has(change) && before.get(change) !== after.get(change))
           .sort();
         expect(rewritten.length).toBeGreaterThan(0);
         expect(previewed).toEqual(rewritten);

@@ -344,20 +344,29 @@ export async function readJjHeadOperation(
   return result.ok && /^[0-9a-f]{8,128}$/.test(id) ? id : null;
 }
 
-/** The message of the working-copy change as jj stores it, without its trailing newlines. */
-export async function readJjWorkingDescription(
+/** The message of one revision as jj stores it, without its trailing newlines. The revision is validated by the caller. */
+export async function readJjDescription(
   workspacePath: string,
+  revision: string,
   options: CommandOptions = {},
 ): Promise<string> {
   const result = requireSuccess(
     await runJjRead(
       workspacePath,
-      ['log', '-r', '@', '--no-graph', '-n', '1', '-T', 'description'],
+      ['log', '-r', revision, '--no-graph', '-n', '1', '-T', 'description'],
       options,
     ),
-    'jj log @',
+    `jj log ${revision}`,
   );
   return result.stdout.replace(/\n+$/, '');
+}
+
+/** The message of the working-copy change as jj stores it, without its trailing newlines. */
+export function readJjWorkingDescription(
+  workspacePath: string,
+  options: CommandOptions = {},
+): Promise<string> {
+  return readJjDescription(workspacePath, '@', options);
 }
 
 /** Reads the operation log, newest first. */

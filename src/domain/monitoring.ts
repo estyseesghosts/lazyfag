@@ -48,6 +48,8 @@ export interface WorktreeInfo {
   readonly path: string | null;
   readonly locked: boolean;
   readonly prunable: boolean;
+  /** True for the jj workspace the window reads from. Always false for git worktrees. */
+  readonly current: boolean;
 }
 
 /** One build folder found under the scan root, with its size. */

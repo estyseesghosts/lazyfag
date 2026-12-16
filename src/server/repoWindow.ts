@@ -33,6 +33,7 @@ import {
 } from '../vcs/git/views.ts';
 import {
   readJjCommitDetail,
+  readJjDescription,
   readJjDiffList,
   readJjEvolog,
   readJjFilePatch,
@@ -43,7 +44,6 @@ import {
   readJjOperations,
   readJjRefs,
   readJjStatus,
-  readJjWorkingDescription,
 } from '../vcs/jj/views.ts';
 import { isGitObjectId, isJjChangeId, isJjCommitId } from '../vcs/revision.ts';
 import type { AppState } from './state.ts';
@@ -59,6 +59,16 @@ const OPERATION_LIMIT = 200;
 
 /** Versions of one jj change read for the inspector's Evolution list. */
 const EVOLOG_LIMIT = 100;
+
+/** The views that offer a jj write. Each one sends the operation it was rendered at, and the gateway checks it. */
+const JJ_WRITING_VIEWS: readonly RepoView[] = [
+  'status',
+  'commit',
+  'log',
+  'refs',
+  'worktrees',
+  'operations',
+];
 
 /** Query options a window view accepts. Unknown or invalid values fall back to defaults. */
 export interface RepoWindowQuery {
@@ -76,6 +86,8 @@ export interface RepoWindowQuery {
   readonly selected: string | null;
   /** The earlier version an interdiff starts from, with the revision as the later one. Null for an ordinary diff. */
   readonly from: string | null;
+  /** The jj operation the operation log has selected. Null when the request names none. */
+  readonly operation: string | null;
 }
 
 /** Parses the window's query string. Values that do not look like ids or paths are dropped. */
@@ -87,7 +99,9 @@ export function parseRepoWindowQuery(url: URL): RepoWindowQuery {
   const mode = url.searchParams.get('mode');
   const commit = url.searchParams.get('commit');
   const from = url.searchParams.get('from');
+  const operation = url.searchParams.get('op');
   return {
+    operation: operation !== null && /^[0-9a-f]{8,128}$/.test(operation) ? operation : null,
     selected: commit !== null && (isGitObjectId(commit) || isJjCommitId(commit)) ? commit : null,
     from: from !== null && isJjCommitId(from) ? from : null,
     page: Number.isInteger(page) && page >= 1 && page <= 100000 ? page : 1,
@@ -240,12 +254,18 @@ export async function loadRepoWindow(
         )
       : wanted('commit') && vcs === 'jj'
         ? await attempt(() =>
-            loadJjComposer(workspace, jjComposerMode(query.mode), status.data, options),
+            loadJjComposer(
+              workspace,
+              jjComposerMode(query.mode),
+              status.data,
+              query.revision,
+              options,
+            ),
           )
         : null;
-  // The operation a jj write is checked against. Read without a snapshot, as every read is.
+  // The operation a jj write is checked against: every view that offers a jj write reads it. Read without a snapshot.
   const operationId =
-    jj !== null && (wanted('status') || wanted('commit'))
+    jj !== null && JJ_WRITING_VIEWS.includes(view)
       ? await readJjHeadOperation(workspace, options)
       : null;
   const log = wanted('log')
@@ -304,6 +324,7 @@ export async function loadRepoWindow(
     stashes,
     worktrees: wanted('worktrees') ? (figures.worktrees ?? []) : [],
     operations,
+    selectedOperation: wanted('operations') ? query.operation : null,
     composer,
   };
 }
@@ -318,31 +339,34 @@ async function loadComposer(
   const stagedFiles = (status?.changes ?? []).filter((change) => change.staged === true).length;
   const stagedHunks = await readStagedHunkCount(gitTarget, options);
   if (mode === 'commit') {
-    return { mode, subject: '', body: '', stagedFiles, stagedHunks };
+    return { mode, subject: '', body: '', stagedFiles, stagedHunks, revision: null };
   }
   const message = await readHeadMessage(gitTarget, options);
   if (message === null) {
     throw new Error('There is no commit at HEAD to edit.');
   }
-  return { mode, ...splitMessage(message), stagedFiles, stagedHunks };
+  return { mode, ...splitMessage(message), stagedFiles, stagedHunks, revision: null };
 }
 
 /**
- * The jj composer's starting message: the working copy's own message for describe and commit, empty
- * for new. A jj composer counts the working copy's paths, since jj has no index to count.
+ * The jj composer's starting message. Describe starts from the message of the revision it names (the
+ * working copy when none is named, or a change id from the log inspector); commit always describes the
+ * working copy; new starts empty. A jj composer counts the working copy's paths, since jj has no index.
  */
 async function loadJjComposer(
   workspace: string,
   mode: 'describe' | 'commit' | 'new',
   status: StatusView | null,
+  revision: string | null,
   options: { signal: AbortSignal },
 ): Promise<ComposerView> {
   const files = status?.changes.length ?? 0;
+  const target = mode === 'commit' ? '@' : (revision ?? '@');
   if (mode === 'new') {
-    return { mode, subject: '', body: '', stagedFiles: files, stagedHunks: 0 };
+    return { mode, subject: '', body: '', stagedFiles: files, stagedHunks: 0, revision: target };
   }
-  const message = await readJjWorkingDescription(workspace, options);
-  return { mode, ...splitMessage(message), stagedFiles: files, stagedHunks: 0 };
+  const message = await readJjDescription(workspace, target, options);
+  return { mode, ...splitMessage(message), stagedFiles: files, stagedHunks: 0, revision: target };
 }
 
 async function loadDiff(

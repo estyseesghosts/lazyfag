@@ -223,4 +223,6 @@ export interface ComposerView {
   readonly stagedFiles: number;
   /** Hunks staged across all files, shown in the preview beside the message. */
   readonly stagedHunks: number;
+  /** The jj revision the message is for: @, or a change id from the log inspector. Null for git. */
+  readonly revision: string | null;
 }

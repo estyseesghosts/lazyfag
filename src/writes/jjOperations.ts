@@ -208,15 +208,22 @@ export function rebaseRewriteRevset(
   return [moved, ...extra].join(' | ');
 }
 
-/** The changes a rebase rewrites, one line each, as jj lists them. A read: nothing changes. */
-export async function rebaseRewrittenChanges(
+/**
+ * The changes an operation rewrites, one line each, as jj lists them: a rebase's rewrite set, and an
+ * abandon's descendants, which jj reparents. Every other operation returns an empty list. A read: nothing changes.
+ */
+export async function rewrittenChanges(
   runner: JjRunner,
-  descriptor: Extract<JjOperationDescriptor, { kind: 'jj-rebase' }>,
+  descriptor: JjOperationDescriptor,
 ): Promise<string[]> {
+  const revset = rewriteRevsetOf(descriptor);
+  if (revset === null) {
+    return [];
+  }
   const result = await runner.read([
     'log',
     '-r',
-    rebaseRewriteRevset(descriptor),
+    revset,
     '--no-graph',
     '-n',
     '200',
@@ -232,9 +239,21 @@ export async function rebaseRewrittenChanges(
     .filter((line) => line.trim() !== '');
 }
 
+/** The revset of the changes an operation rewrites, or null when it rewrites none beyond what it names. */
+function rewriteRevsetOf(descriptor: JjOperationDescriptor): string | null {
+  switch (descriptor.kind) {
+    case 'jj-rebase':
+      return rebaseRewriteRevset(descriptor);
+    case 'jj-abandon':
+      return `descendants(${descriptor.revision}) ~ ${descriptor.revision}`;
+    default:
+      return null;
+  }
+}
+
 /**
- * Reads what the operation would change, without changing anything. A rebase lists the changes it
- * rewrites, which the caller reads with rebaseRewrittenChanges; other operations list what their
+ * Reads what the operation would change, without changing anything. A rebase and an abandon list the
+ * changes they rewrite, which the caller reads with rewrittenChanges; other operations list what their
  * descriptor names.
  */
 export function previewJjOperation(
@@ -243,11 +262,12 @@ export function previewJjOperation(
 ): OperationPreview {
   const destructive = isJjDestructive(descriptor);
   const commands = jjCommandsFor(descriptor).map((args) => ['jj', ...args].join(' '));
+  const listsRewrites = rewriteRevsetOf(descriptor) !== null;
   return {
     title: previewTitle(descriptor),
     destructive,
     commands,
-    affected: descriptor.kind === 'jj-rebase' ? rewritten : affectedLines(descriptor),
+    affected: listsRewrites ? rewritten : affectedLines(descriptor),
     reversibility:
       'Undo returns the repository to the operation before this one, if nothing has changed since.',
   };
@@ -301,6 +321,19 @@ function affectedLines(descriptor: JjOperationDescriptor): readonly string[] {
       return descriptor.paths;
     case 'jj-squash':
       return descriptor.paths ?? [`${descriptor.from} into ${descriptor.into}`];
+    case 'jj-new':
+    case 'jj-duplicate':
+      return [descriptor.revision];
+    case 'jj-bookmark-create':
+    case 'jj-bookmark-set':
+      return [`${descriptor.name} at ${descriptor.revision}`];
+    case 'jj-bookmark-delete':
+    case 'jj-workspace-forget':
+      return [descriptor.name];
+    case 'jj-workspace-add':
+      return [descriptor.path];
+    case 'jj-op-restore':
+      return [`the repository returns to operation ${descriptor.operation.slice(0, 12)}`];
     default:
       return [];
   }

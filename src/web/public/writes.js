@@ -76,17 +76,40 @@
     return field ? field.value.trim() : '';
   }
 
-  // The jj descriptor the composer's mode names. Describe sets @'s message; Commit describes @ and opens an empty change
-  // above it; New opens an empty change above @ with the message.
-  function jjComposerDescriptor(mode, message) {
+  // The jj descriptor the composer's mode names. Describe sets the message of the revision the composer names (@ unless
+  // a log inspector named a change); New opens an empty change above it with the message; Commit describes @ and opens
+  // an empty change above it.
+  function jjComposerDescriptor(mode, message, revision) {
     const expectedOp = operationId();
     if (mode === 'describe') {
-      return { kind: 'jj-describe', expectedOp, revision: '@', message };
+      return { kind: 'jj-describe', expectedOp, revision, message };
     }
     if (mode === 'new') {
-      return { kind: 'jj-new', expectedOp, revision: '@', message };
+      return { kind: 'jj-new', expectedOp, revision, message };
     }
     return { kind: 'jj-commit', expectedOp, message, paths: null };
+  }
+
+  // A short form of a revision or operation id for a notice: the first twelve characters.
+  function shortId(value) {
+    return String(value ?? '').slice(0, 12);
+  }
+
+  // The notice text for a finished write. A jj rewrite that left changes conflicted names them, so the notice says so.
+  function noticeTextFor(descriptor, outcome) {
+    const text = titleOf(descriptor);
+    const conflicts = outcome && Array.isArray(outcome.newConflicts) ? outcome.newConflicts : [];
+    return conflicts.length === 0 ? text : `${text} New conflicts in ${conflicts.join(', ')}.`;
+  }
+
+  // Reloads the window after a write. A selection in the URL (a log commit, an operation) may name an id the write
+  // just rewrote, so those parameters are dropped and the window shows its default selection.
+  function reloadWindow() {
+    const url = new URL(window.location.href);
+    for (const name of ['commit', 'op', 'rev', 'from']) {
+      url.searchParams.delete(name);
+    }
+    window.location.assign(url.toString());
   }
 
   function titleOf(descriptor) {
@@ -141,7 +164,27 @@
       case 'jj-new':
         return 'Started a new change.';
       case 'jj-squash':
-        return `Squashed ${count} path(s) into the parent.`;
+        return descriptor.paths === null
+          ? `Squashed ${shortId(descriptor.from)} into its parent.`
+          : `Squashed ${count} path(s) into the parent.`;
+      case 'jj-duplicate':
+        return `Duplicated ${shortId(descriptor.revision)}.`;
+      case 'jj-abandon':
+        return `Abandoned ${shortId(descriptor.revision)}.`;
+      case 'jj-rebase':
+        return `Rebased ${shortId(descriptor.revision)}.`;
+      case 'jj-bookmark-create':
+        return `Created bookmark ${descriptor.name}.`;
+      case 'jj-bookmark-set':
+        return `Moved bookmark ${descriptor.name}.`;
+      case 'jj-bookmark-delete':
+        return `Deleted bookmark ${descriptor.name}.`;
+      case 'jj-workspace-add':
+        return `Added workspace ${descriptor.name}.`;
+      case 'jj-workspace-forget':
+        return `Forgot workspace ${descriptor.name}.`;
+      case 'jj-op-restore':
+        return `Restored operation ${shortId(descriptor.operation)}.`;
       case 'jj-split':
         return `Split ${count} path(s) out.`;
       case 'jj-restore':
@@ -280,8 +323,11 @@
       if (outcome === null) {
         return;
       }
-      keepNotice({ text: titleOf(descriptor), undoable: isUndoable(descriptor.kind) });
-      window.location.reload();
+      keepNotice({
+        text: noticeTextFor(descriptor, outcome),
+        undoable: isUndoable(descriptor.kind),
+      });
+      reloadWindow();
     } catch (error) {
       showNotice(error.message || 'The write failed.', { failed: true });
     }
@@ -343,6 +389,39 @@
         };
       case 'jj-restore':
         return { kind, expectedOp: operationId(), from: '@-', paths: [path] };
+      // jj log inspector: the change the log selected. Its id is the change id, or a commit id for a parent.
+      case 'jj-new-on':
+        return {
+          kind: 'jj-new',
+          expectedOp: operationId(),
+          revision: control.getAttribute('data-rev'),
+          message: '',
+        };
+      case 'jj-duplicate':
+        return { kind, expectedOp: operationId(), revision: control.getAttribute('data-rev') };
+      case 'jj-abandon':
+        return { kind, expectedOp: operationId(), revision: control.getAttribute('data-rev') };
+      case 'jj-squash-parent':
+        return {
+          kind: 'jj-squash',
+          expectedOp: operationId(),
+          from: control.getAttribute('data-rev'),
+          into: control.getAttribute('data-into'),
+          paths: null,
+        };
+      // jj refs and worktrees: a bookmark moves to the change in the At change field, which starts as @.
+      case 'jj-bookmark-set':
+        return {
+          kind,
+          expectedOp: operationId(),
+          name,
+          revision: fieldValue('bookmark-revision') || '@',
+        };
+      case 'jj-bookmark-delete':
+      case 'jj-workspace-forget':
+        return { kind, expectedOp: operationId(), name };
+      case 'jj-op-restore':
+        return { kind, expectedOp: operationId(), operation: control.getAttribute('data-op') };
       default:
         return null;
     }
@@ -410,7 +489,10 @@
         return;
       }
       const isJj = form.getAttribute('data-vcs') === 'jj';
-      const descriptor = isJj ? jjComposerDescriptor(mode, message) : { kind: mode, message };
+      const revision = form.getAttribute('data-rev') || '@';
+      const descriptor = isJj
+        ? jjComposerDescriptor(mode, message, revision)
+        : { kind: mode, message };
       try {
         await operation(repoId, descriptor);
         keepNotice({ text: titleOf(descriptor), undoable: true });
@@ -441,6 +523,77 @@
     });
   }
 
+  // The trimmed value of a field on the page, or an empty string when the field is not there.
+  function fieldValue(id) {
+    const field = document.getElementById(id);
+    return field instanceof HTMLInputElement ? field.value.trim() : '';
+  }
+
+  // Shows the checked segment of each radio group filled, as the server renders the first one.
+  function syncSegments(form) {
+    for (const input of form.querySelectorAll('.seg-control input[type="radio"]')) {
+      const item = input.closest('.seg-item');
+      if (item !== null) {
+        item.classList.toggle('is-on', input.checked);
+      }
+    }
+  }
+
+  // Moves a bookmark, or runs a jj create form. A create runs at once, with no sheet, and returns to the view it came from.
+  function bindJjCreateForm(form, build, view) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const repoId = form.getAttribute('data-repo');
+      const descriptor = build(form);
+      if (descriptor === null) {
+        showNotice('Fill in the fields first.', { failed: true });
+        return;
+      }
+      try {
+        await operation(repoId, descriptor);
+        keepNotice({ text: titleOf(descriptor), undoable: true });
+        window.location.assign(`/repos/${encodeURIComponent(repoId)}/${view}`);
+      } catch (error) {
+        showNotice(error.message || 'The write failed.', { failed: true });
+      }
+    });
+  }
+
+  // Rebases the change the log inspector names. Rebase always asks first: the sheet lists every change it rewrites.
+  function bindRebaseForm(form) {
+    syncSegments(form);
+    form.addEventListener('change', () => syncSegments(form));
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const repoId = form.getAttribute('data-repo');
+      const destination = form.elements.destination.value.trim();
+      if (destination === '') {
+        showNotice('Write a destination first.', { failed: true });
+        return;
+      }
+      const placement = form.elements.placement.value;
+      const descriptor = {
+        kind: 'jj-rebase',
+        expectedOp: operationId(),
+        mode: form.elements.mode.value,
+        revision: form.getAttribute('data-rev'),
+        onto: placement === 'onto' ? destination : null,
+        after: placement === 'after' ? destination : null,
+        before: placement === 'before' ? destination : null,
+      };
+      try {
+        const outcome = await perform(repoId, descriptor);
+        if (outcome === null) {
+          return;
+        }
+        keepNotice({ text: noticeTextFor(descriptor, outcome), undoable: true });
+        reloadWindow();
+      } catch (error) {
+        showNotice(error.message || 'The write failed.', { failed: true });
+      }
+    });
+  }
+
   function start() {
     const stored = sessionStorage.getItem(NOTICE_KEY);
     if (stored !== null) {
@@ -455,6 +608,44 @@
     const branchForm = document.getElementById('branch-form');
     if (branchForm instanceof HTMLFormElement) {
       bindBranchForm(branchForm);
+    }
+    const bookmarkForm = document.getElementById('bookmark-form');
+    if (bookmarkForm instanceof HTMLFormElement) {
+      bindJjCreateForm(
+        bookmarkForm,
+        (form) => {
+          const name = form.elements.name.value.trim();
+          if (name === '') {
+            return null;
+          }
+          return {
+            kind: 'jj-bookmark-create',
+            expectedOp: operationId(),
+            name,
+            revision: form.elements.revision.value.trim() || '@',
+          };
+        },
+        'refs',
+      );
+    }
+    const workspaceForm = document.getElementById('workspace-form');
+    if (workspaceForm instanceof HTMLFormElement) {
+      bindJjCreateForm(
+        workspaceForm,
+        (form) => {
+          const path = form.elements.path.value.trim();
+          const name = form.elements.name.value.trim();
+          if (path === '' || name === '') {
+            return null;
+          }
+          return { kind: 'jj-workspace-add', expectedOp: operationId(), path, name };
+        },
+        'worktrees',
+      );
+    }
+    const rebase = document.getElementById('rebase-form');
+    if (rebase instanceof HTMLFormElement) {
+      bindRebaseForm(rebase);
     }
   }
 

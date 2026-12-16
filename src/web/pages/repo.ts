@@ -8,6 +8,7 @@
 
 import type { RepoView, RepoWindowModel, ViewLoad } from '../../domain/repoWindow.ts';
 import type {
+  CommitDetail,
   ComposerView,
   DiffFile,
   DiffLine,
@@ -217,6 +218,78 @@ function resetActions(model: RepoWindowModel, target: string): RawHtml {
   </section>`;
 }
 
+/** A radio group with the chosen segment filled. The first option is chosen. Each segment is a label around a visually hidden radio. */
+function radioSegments(name: string, label: string, options: readonly [string, string][]): RawHtml {
+  return html`<div class="seg seg-control" role="radiogroup" aria-label="${label}">
+    ${options.map(
+      ([value, text], index) => html`<label class="seg-item${index === 0 ? ' is-on' : ''}">
+        <input type="radio" name="${name}" value="${value}"${index === 0 ? raw(' checked') : ''}>
+        <span>${text}</span>
+      </label>`,
+    )}
+  </div>`;
+}
+
+/**
+ * The rebase form in a jj change's inspector. The mode and the placement are radio segments, the
+ * destination is a field, and Rebase opens the sheet that lists every change the rebase rewrites.
+ */
+function rebaseForm(repoId: string, revision: string): RawHtml {
+  return html`<form class="rebase-form" id="rebase-form" data-repo="${repoId}" data-rev="${revision}">
+    <fieldset class="pref-row">
+      <legend class="pref-label">Move</legend>
+      ${radioSegments('mode', 'What to move', [
+        ['revision', 'This change'],
+        ['source', 'With children'],
+        ['branch', 'Its branch'],
+      ])}
+    </fieldset>
+    <fieldset class="pref-row field-gap">
+      <legend class="pref-label">Place</legend>
+      ${radioSegments('placement', 'Where to place it', [
+        ['onto', 'Onto'],
+        ['after', 'After'],
+        ['before', 'Before'],
+      ])}
+    </fieldset>
+    <label class="field-label field-gap" for="rebase-destination">Destination</label>
+    <div class="row-inline">
+      <input id="rebase-destination" class="field grow-field" name="destination" autocomplete="off" spellcheck="false" required>
+      <button type="submit" class="btn">Rebase</button>
+    </div>
+    <p class="field-help">A change id, a commit id, @ or @-. This change moves; its children follow, as jj rebase does. The sheet lists every change the rebase rewrites before anything runs.</p>
+  </form>`;
+}
+
+/**
+ * The actions for the selected change in a jj log: new, describe, squash into the parent, duplicate and
+ * abandon, then the rebase form. Each button runs its jj operation with the operation the page was read at.
+ */
+function jjChangeActions(model: RepoWindowModel, detail: CommitDetail): RawHtml {
+  if (model.vcs !== 'jj' || detail.changeId === null || model.operationId === null) {
+    return html``;
+  }
+  const repoId = model.repo.id;
+  const revision = detail.changeId;
+  const parent = detail.parents[0];
+  const describeHref = repoViewHref(
+    repoId,
+    'commit',
+    `?mode=describe&rev=${encodeURIComponent(revision)}`,
+  );
+  return html`<section class="change-actions" aria-label="Change actions">
+    <h3 class="inspector-subhead">Change</h3>
+    <div class="row-inline action-row">
+      <button type="button" class="btn btn-small" data-write="jj-new-on" data-rev="${revision}">New on it</button>
+      <a class="btn btn-small" data-action="jj.describe" href="${describeHref}">Describe</a>
+      <button type="button" class="btn btn-small" data-write="jj-squash-parent" data-rev="${revision}" data-into="${parent ?? ''}"${parent === undefined ? raw(' disabled') : ''}>Squash into parent</button>
+      <button type="button" class="btn btn-small" data-write="jj-duplicate" data-rev="${revision}">Duplicate</button>
+      <button type="button" class="btn btn-tertiary btn-small" data-write="jj-abandon" data-rev="${revision}">Abandon</button>
+    </div>
+    ${rebaseForm(repoId, revision)}
+  </section>`;
+}
+
 function commitInspector(model: RepoWindowModel, nowMs: number): RawHtml {
   const load = model.commit;
   if (load === null) {
@@ -247,6 +320,7 @@ function commitInspector(model: RepoWindowModel, nowMs: number): RawHtml {
       <strong>${subject}</strong>
       ${body === '' ? '' : html`<p class="preview-body">${body}</p>`}
       <p class="evidence">${facts}</p>
+      ${jjChangeActions(model, detail)}
       ${evolutionSection(model, nowMs)}
       ${resetActions(model, detail.id)}
     </div>
@@ -354,6 +428,37 @@ function operationRow(entry: OperationEntry, nowMs: number): RawHtml {
   </tr>`;
 }
 
+/** The operation log of a jj repository. A row is selected with its link, and Restore in the toolbar acts on it. */
+function operationsViewJj(model: RepoWindowModel, data: OperationEntry[], nowMs: number): RawHtml {
+  return html`<table class="table">
+    <thead><tr><th scope="col">Operation</th><th scope="col">Age</th><th scope="col">Description</th></tr></thead>
+    <tbody>${data.map((entry) => {
+      const selected = entry.id === model.selectedOperation;
+      const href = repoViewHref(model.repo.id, 'operations', `?op=${entry.id}`);
+      return html`<tr class="${entry.current ? 'is-current' : ''}${selected ? ' is-selected' : ''}">
+        <td class="mono"><a data-list-item href="${href}"${selected ? raw(' aria-current="true"') : ''}>${entry.id.slice(0, 12)}</a></td>
+        <td>${formatAge(entry.timeUnix, nowMs)}</td>
+        <td class="is-primary">${entry.description}${entry.current ? html` <span class="badge">current</span>` : ''}</td>
+      </tr>`;
+    })}</tbody>
+  </table>`;
+}
+
+/**
+ * The toolbar of the jj operation log: Undo the last operation (the journal's undo), and Restore the
+ * selected operation behind the red sheet. Restore is off until an operation is selected, and for the current one.
+ */
+function operationToolbar(model: RepoWindowModel): RawHtml {
+  const selected = model.selectedOperation;
+  const current = model.operations.data?.find((entry) => entry.id === selected)?.current === true;
+  const restoreOff = selected === null || current;
+  return html`<div class="toolbar" role="toolbar" aria-label="Operations">
+    <button type="button" class="tool" data-write="undo">Undo</button>
+    <span class="tool-sep"></span>
+    <button type="button" class="tool" data-write="jj-op-restore" data-op="${selected ?? ''}"${restoreOff ? raw(' disabled') : ''}>Restore selected</button>
+  </div>`;
+}
+
 function operationsView(
   load: ViewLoad<OperationEntry[]>,
   vcs: 'git' | 'jj',
@@ -372,7 +477,42 @@ function operationsView(
   </table>`;
 }
 
+/** The jj workspace form: an absolute path for the new workspace, its name, and Add. */
+function workspaceForm(repoId: string): RawHtml {
+  return html`<form class="pad-lg workspace-form" id="workspace-form" data-repo="${repoId}">
+    <label class="field-label" for="workspace-path">New workspace</label>
+    <div class="row-inline">
+      <input id="workspace-path" class="field grow-field" name="path" autocomplete="off" spellcheck="false" placeholder="/absolute/path" required>
+      <input id="workspace-name" class="field" name="name" aria-label="Workspace name" autocomplete="off" spellcheck="false" placeholder="name" required>
+      <button type="submit" class="btn">Add workspace</button>
+    </div>
+    <p class="field-help">The path must be absolute. The name is how jj lists the workspace.</p>
+  </form>`;
+}
+
+/** The jj workspaces of a repository. The one this window reads from cannot be forgotten here. */
+function jjWorkspacesView(model: RepoWindowModel): RawHtml {
+  const writable = model.operationId !== null;
+  const form = writable ? workspaceForm(model.repo.id) : '';
+  if (model.worktrees.length === 0) {
+    return html`${form}<p class="empty">No workspaces.</p>`;
+  }
+  return html`${form}<table class="table">
+    <thead><tr><th scope="col">Name</th><th scope="col">Path</th>${writable ? html`<th scope="col">Actions</th>` : ''}</tr></thead>
+    <tbody>${model.worktrees.map(
+      (workspace) => html`<tr class="${workspace.current ? 'is-current' : ''}">
+        <td>${workspace.label}${workspace.current ? html` <span class="badge">this window</span>` : ''}</td>
+        <td class="path is-primary">${workspace.path ?? 'workspace root'}</td>
+        ${writable ? html`<td class="row-actions"><button type="button" class="btn btn-tertiary btn-small" data-write="jj-workspace-forget" data-name="${workspace.label}"${workspace.current ? raw(' disabled') : ''} title="${workspace.current ? 'This window reads from this workspace, so it cannot be forgotten here.' : 'Forget this workspace. Its files stay on disk.'}">Forget</button></td>` : ''}
+      </tr>`,
+    )}</tbody>
+  </table>`;
+}
+
 function worktreesView(model: RepoWindowModel): RawHtml {
+  if (model.vcs === 'jj') {
+    return jjWorkspacesView(model);
+  }
   if (model.worktrees.length === 0) {
     return html`<p class="empty">No other worktrees or workspaces.</p>`;
   }
@@ -540,9 +680,11 @@ function writeToolbar(repoId: string): RawHtml {
 function jjComposerView(model: RepoWindowModel, data: ComposerView): RawHtml {
   const repoId = model.repo.id;
   const noun = data.stagedFiles === 1 ? 'path' : 'paths';
+  // A composer opened from a log inspector names a change. Only the working copy takes Commit.
+  const workingCopy = data.revision === null || data.revision === '@';
   return html`<section class="pane is-wide" aria-label="Message">
       <header class="pane-header is-focused">Message</header>
-      <form class="pane-body pad-lg composer" id="composer" data-mode="${data.mode}" data-repo="${repoId}" data-vcs="jj">
+      <form class="pane-body pad-lg composer" id="composer" data-mode="${data.mode}" data-repo="${repoId}" data-vcs="jj" data-rev="${data.revision ?? '@'}">
         <label class="field-label" for="composer-subject">Subject</label>
         <div class="row-inline">
           <input id="composer-subject" class="field grow-field" name="subject" value="${data.subject}" autocomplete="off">
@@ -550,12 +692,12 @@ function jjComposerView(model: RepoWindowModel, data: ComposerView): RawHtml {
         </div>
         <label class="field-label field-gap" for="composer-body">Body</label>
         <textarea id="composer-body" class="field-area field-area-tall" name="body">${data.body}</textarea>
-        <p class="field-help">Describe sets the message of the working copy. Commit does that and opens an empty change above it. New opens an empty change above the working copy, with this message.</p>
+        <p class="field-help">${workingCopy ? 'Describe sets the message of the working copy. Commit does that and opens an empty change above it. New opens an empty change above the working copy, with this message.' : 'Describe sets the message of this change. New opens an empty change on it, with this message.'}</p>
         <div class="sheet-buttons sheet-buttons-left">
           <a class="btn btn-tertiary" href="${repoViewHref(repoId, 'status')}">Cancel</a>
-          <button type="submit" class="btn" value="describe">Describe change</button>
+          <button type="submit" class="btn${workingCopy ? '' : ' btn-primary'}" value="describe">Describe change</button>
           <button type="submit" class="btn" value="new">New change</button>
-          <button type="submit" class="btn btn-primary" value="commit">Commit working copy<span class="shortcut">Ctrl Enter</span></button>
+          ${workingCopy ? html`<button type="submit" class="btn btn-primary" value="commit">Commit working copy<span class="shortcut">Ctrl Enter</span></button>` : ''}
         </div>
       </form>
     </section>
@@ -564,7 +706,7 @@ function jjComposerView(model: RepoWindowModel, data: ComposerView): RawHtml {
       <div class="inspector-body">
         <p class="preview-subject" data-preview-subject>${data.subject}</p>
         <p class="preview-body" data-preview-body>${data.body}</p>
-        <p class="evidence">Working copy: ${data.stagedFiles} ${noun}</p>
+        <p class="evidence">${workingCopy ? `Working copy: ${data.stagedFiles} ${noun}` : `Change ${data.revision}`}</p>
       </div>
     </aside>`;
 }
@@ -733,13 +875,67 @@ function stashSection(model: RepoWindowModel, writable: boolean): RawHtml {
   </table>`;
 }
 
+/** The jj bookmark form: a name, the change it points at (the working copy by default), and Create. */
+function bookmarkForm(repoId: string): RawHtml {
+  return html`<form class="pad-lg bookmark-form" id="bookmark-form" data-repo="${repoId}">
+    <div class="row-inline">
+      <div class="grow-field">
+        <label class="field-label" for="bookmark-name">New bookmark</label>
+        <input id="bookmark-name" class="field" name="name" autocomplete="off" spellcheck="false" required>
+      </div>
+      <div>
+        <label class="field-label" for="bookmark-revision">At change</label>
+        <input id="bookmark-revision" class="field" name="revision" value="@" autocomplete="off" spellcheck="false">
+      </div>
+      <button type="submit" class="btn">Create bookmark</button>
+    </div>
+    <p class="field-help">Move sends the bookmark on its row to the change in At change. It starts as @, the working copy.</p>
+  </form>`;
+}
+
+/** One jj Refs row. A local bookmark takes keyboard focus and offers Move and Delete; other refs are read only. */
+function jjRefRow(ref: RefEntry, writable: boolean): RawHtml {
+  const cells = html`<td>${ref.kind}</td>
+    <td class="mono is-primary">${ref.name}${ref.current ? ' (current)' : ''}</td>
+    <td class="mono">${ref.target.slice(0, 12)}</td>`;
+  if (!writable) {
+    return html`<tr class="${ref.current ? 'is-current' : ''}">${cells}</tr>`;
+  }
+  if (ref.kind !== 'bookmark') {
+    return html`<tr>${cells}<td></td></tr>`;
+  }
+  return html`<tr class="${ref.current ? 'is-current' : ''}" data-ref-row data-list-item tabindex="-1">${cells}
+    <td class="row-actions">
+      <button type="button" class="btn btn-small" data-write="jj-bookmark-set" data-name="${ref.name}">Move</button>
+      <button type="button" class="btn btn-tertiary btn-small" data-write="jj-bookmark-delete" data-name="${ref.name}">Delete</button>
+    </td>
+  </tr>`;
+}
+
+/** The Refs view of a jj repository: the bookmark form, then the bookmarks and tags. Writes take a jj operation. */
+function jjRefsView(model: RepoWindowModel, data: RefEntry[]): RawHtml {
+  const writable = model.operationId !== null;
+  const form = writable ? bookmarkForm(model.repo.id) : '';
+  const table =
+    data.length === 0
+      ? html`<p class="empty">No bookmarks or tags.</p>`
+      : html`<table class="table">
+    <thead><tr><th scope="col">Kind</th><th scope="col">Name</th><th scope="col">Target</th>${writable ? html`<th scope="col">Actions</th>` : ''}</tr></thead>
+    <tbody>${data.map((ref) => jjRefRow(ref, writable))}</tbody>
+  </table>`;
+  return html`${form}${table}`;
+}
+
 function refsView(model: RepoWindowModel): RawHtml {
   const load = model.refs;
   const data = load.data;
   if (data === null) {
     return html`${errorBlock(load)}`;
   }
-  const writable = model.writeRefusal === null && model.vcs === 'git';
+  if (model.vcs === 'jj') {
+    return jjRefsView(model, data);
+  }
+  const writable = model.writeRefusal === null;
   const form = writable ? branchForm(model.repo.id) : '';
   const branches =
     data.length === 0
@@ -779,6 +975,9 @@ function content(model: RepoWindowModel, nowMs: number): RawHtml {
     case 'worktrees':
       return worktreesView(model);
     case 'operations':
+      if (model.vcs === 'jj' && model.operations.data !== null) {
+        return operationsViewJj(model, model.operations.data, nowMs);
+      }
       return operationsView(model.operations, model.vcs, nowMs);
     default: {
       const unreachable: never = model.view;
@@ -819,6 +1018,7 @@ export function renderRepoWindow(
         <span class="app">&nbsp;&mdash; <a class="title-link" href="/">lazyfag</a></span>
       </div>
       ${writable && model.view === 'status' ? writeToolbar(model.repo.id) : ''}
+      ${model.vcs === 'jj' && model.view === 'operations' && model.operationId !== null ? operationToolbar(model) : ''}
     </header>
     <div class="body">
       <nav class="source" aria-label="Repository views">

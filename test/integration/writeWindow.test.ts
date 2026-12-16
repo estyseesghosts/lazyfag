@@ -190,7 +190,7 @@ describe('repositories that take no git writes', () => {
     await rm(cacheDir, { recursive: true, force: true });
   });
 
-  test('the log of a jj window has no write control, and an empty working copy offers no path action', async () => {
+  test('the log of a jj window offers the change actions and no path action, and an empty working copy offers no path action', async () => {
     for (const path of [
       '/repos/beta-jj/status',
       '/repos/beta-jj/log',
@@ -200,9 +200,13 @@ describe('repositories that take no git writes', () => {
       const markup = await (await handleRequest(get(path), state)).text();
       expect(markup).not.toContain('class="toolbar" role="toolbar"');
       if (path.endsWith('/log')) {
-        expect(markup).not.toContain('data-write=');
+        // The inspector of the first change carries the change actions; no path or git control appears there.
+        expect(markup).toContain('data-write="jj-new-on"');
+        expect(markup).not.toContain('data-write="stage-');
+        expect(markup).not.toContain('data-write="reset"');
+      } else {
+        expect(markup).not.toContain('data-write="jj-');
       }
-      expect(markup).not.toContain('data-write="jj-');
     }
   });
 

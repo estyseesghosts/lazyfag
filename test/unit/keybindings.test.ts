@@ -6,13 +6,14 @@ import {
   FORBIDDEN_KEYS,
   isReservedChord,
   KEY_BINDINGS,
-  type KeyBinding,
+  type KeyVcs,
   SPACE_EXCEPTION_SCOPES,
 } from '../../src/web/keybindings.ts';
 import { renderKeybindingsMarkdown } from '../../src/web/keybindingsDoc.ts';
 
 const ROOT = join(import.meta.dir, '..', '..');
 const KEYS_JS = readFileSync(join(ROOT, 'src', 'web', 'public', 'keys.js'), 'utf8');
+const LAZYJJ_KEYBINDINGS = join(ROOT, 'private-gitignore', 'lazyjj', 'docs', 'keybindings.md');
 const LAZYGIT_CONFIG = join(
   ROOT,
   'private-gitignore',
@@ -56,16 +57,26 @@ describe('keybinding table', () => {
     }
   });
 
-  test('two bindings in one scope never share a key, and global keys never clash with a scope', () => {
-    const seen = new Map<string, KeyBinding>();
-    for (const binding of KEY_BINDINGS) {
-      for (const key of binding.keys) {
-        const scopeKey = `${binding.scope}:${key}`;
-        expect(seen.has(scopeKey)).toBe(false);
-        seen.set(scopeKey, binding);
-        if (binding.scope !== 'global') {
-          expect(seen.has(`global:${key}`)).toBe(false);
+  test('two bindings clash only when they share a scope, a key and a repository kind, and no scope takes a global key', () => {
+    // A git binding and a jj binding may use the same key in the same scope, because a repository is one kind or the other.
+    const overlaps = (first: KeyVcs | undefined, second: KeyVcs | undefined): boolean =>
+      first === undefined || second === undefined || first === second;
+    for (const [index, first] of KEY_BINDINGS.entries()) {
+      for (const second of KEY_BINDINGS.slice(index + 1)) {
+        const sameScope = first.scope === second.scope;
+        const globalWithScope = first.scope === 'global' || second.scope === 'global';
+        if (!sameScope && !globalWithScope) {
+          continue;
         }
+        if (!overlaps(first.vcs, second.vcs)) {
+          continue;
+        }
+        const shared = first.keys.filter((key) => second.keys.includes(key));
+        expect({ first: first.action, second: second.action, shared }).toEqual({
+          first: first.action,
+          second: second.action,
+          shared: [],
+        });
       }
     }
   });
@@ -76,6 +87,27 @@ describe('keybinding table', () => {
       expect(binding.reference.length).toBeGreaterThan(0);
       expect(binding.keys.length).toBeGreaterThan(0);
     }
+  });
+
+  test("every lazyjj log-tab key cited in the table matches lazyjj's own defaults", () => {
+    // lazyjj writes shift+d for D, so a capital letter is compared as shift plus its lower-case letter.
+    const toLazyjj = (key: string): string =>
+      key.length === 1 && key >= 'A' && key <= 'Z' ? `shift+${key.toLowerCase()}` : key;
+    const lazyjjDoc = readFileSync(LAZYJJ_KEYBINDINGS, 'utf8');
+    const logTab = lazyjjDoc.slice(lazyjjDoc.indexOf('[lazyjj.keybinds.log_tab]'));
+    let checked = 0;
+    for (const binding of KEY_BINDINGS) {
+      const cited = /lazyjj log tab ([\w-]+) "([^"]*)"/.exec(binding.reference);
+      if (cited === null) {
+        continue;
+      }
+      const [, name = '', key = ''] = cited;
+      expect(binding.keys).toContain(key);
+      const match = new RegExp(`^${escapeRegex(name)} = "([^"]*)"`, 'm').exec(logTab);
+      expect(match?.[1]).toBe(toLazyjj(key));
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   test('every key in the table is handled by keys.js', () => {

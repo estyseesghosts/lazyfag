@@ -81,6 +81,8 @@ export interface RepoWindowModel {
   readonly stashes: ViewLoad<StashEntry[]>;
   readonly worktrees: readonly WorktreeInfo[];
   readonly operations: ViewLoad<OperationEntry[]>;
+  /** The jj operation the operation log has selected, for Restore. Null when none is selected or outside the operations view. */
+  readonly selectedOperation: string | null;
   /** The commit composer, for the commit view of a writable git repository. */
   readonly composer: ViewLoad<ComposerView> | null;
 }

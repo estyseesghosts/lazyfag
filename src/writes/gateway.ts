@@ -28,7 +28,7 @@ import {
   jjRunnerFor,
   newConflicts,
   previewJjOperation,
-  rebaseRewrittenChanges,
+  rewrittenChanges,
   snapshot,
 } from './jjOperations.ts';
 import {
@@ -245,8 +245,7 @@ export class WriteGateway {
         const fingerprint = fingerprintJj(repo.id, descriptor, current);
         if (confirmation === undefined) {
           const issued = this.tokens.issue(fingerprint);
-          const rewritten =
-            descriptor.kind === 'jj-rebase' ? await rebaseRewrittenChanges(runner, descriptor) : [];
+          const rewritten = await rewrittenChanges(runner, descriptor);
           return {
             status: 'confirm',
             token: issued.token,

@@ -74,17 +74,26 @@ Scope: Refs, branches and stashes.
 | `Enter` or `Space` | Switch to the focused branch, or apply the focused stash               | Git        | lazygit Universal Select "<space>"; Return opens the row, as design section 4.6 says |
 | `d`                | Delete the focused branch, or drop the focused stash, after confirming | Git        | lazygit Universal Remove "d"                                                         |
 | `g`                | Pop the focused stash: apply it and remove it from the list            | Git        | lazygit Stash PopStash "g"                                                           |
+| `n`                | Move to the field that names a new bookmark                            | jj         | lazygit Universal New "n"                                                            |
+| `b`                | Move the focused bookmark to the change in the At change field         | jj         | lazyjj log tab set-bookmark "b"                                                      |
+| `d`                | Delete the focused bookmark, after confirming                          | jj         | lazygit Universal Remove "d"                                                         |
 
 ## Log keys
 
 Scope: Log.
 
-| Keys | Action                                                                        | Repository | Reference                                                    |
-| ---- | ----------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------ |
-| `,`  | Show the newer page of commits                                                | Both       | lazygit PrevPage ","                                         |
-| `v`  | Move to the Evolution list of the selected change, to open an earlier version | jj         | no lazyjj or lazygit key for evolog; jj evolog is the source |
-| `g`  | Move to the reset buttons of the selected commit                              | Git        | lazygit Commits ViewResetOptions "g"                         |
-| `.`  | Show the older page of commits                                                | Both       | lazygit NextPage "."                                         |
+| Keys | Action                                                                             | Repository | Reference                                                                 |
+| ---- | ---------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------- |
+| `,`  | Show the newer page of commits                                                     | Both       | lazygit PrevPage ","                                                      |
+| `v`  | Move to the Evolution list of the selected change, to open an earlier version      | jj         | no lazyjj or lazygit key for evolog; jj evolog is the source              |
+| `g`  | Move to the reset buttons of the selected commit                                   | Git        | lazygit Commits ViewResetOptions "g"                                      |
+| `.`  | Show the older page of commits                                                     | Both       | lazygit NextPage "."                                                      |
+| `n`  | Start an empty change on the selected change, from the inspector                   | jj         | lazyjj log tab create-new "n"                                             |
+| `d`  | Open the composer to describe the selected change                                  | jj         | lazyjj log tab describe "d"                                               |
+| `D`  | Duplicate the selected change                                                      | jj         | lazyjj log tab duplicate "D", which is shift+d there                      |
+| `s`  | Squash the selected change into its parent, then undo it from the notice if needed | jj         | lazyjj log tab squash "s"                                                 |
+| `a`  | Abandon the selected change, after confirming                                      | jj         | lazyjj log tab abandon "a"                                                |
+| `r`  | Move to the rebase destination of the selected change                              | jj         | jj rebase; lazyjj uses r to edit its revset, which lazyfag does not offer |
 
 ## Diff keys
 

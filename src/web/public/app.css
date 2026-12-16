@@ -1100,6 +1100,23 @@ a:hover {
   gap: 8px;
 }
 
+/* The jj change actions and the jj forms wrap inside the inspector and the pane, rather than overflowing. */
+.change-actions .action-row,
+.bookmark-form .row-inline,
+.workspace-form .row-inline {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.change-actions .action-row {
+  margin-bottom: 4px;
+}
+
+.table tbody tr.is-selected td {
+  background-image: linear-gradient(to right, var(--selection-from), var(--selection-to));
+  color: var(--selection-ink);
+}
+
 .grow-field {
   flex: 1;
   min-width: 0;

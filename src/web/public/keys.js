@@ -183,16 +183,47 @@
     return false;
   }
 
-  // Keys for the Refs view. n focuses the new-branch field. Enter, Space, d and g act on the focused
-  // row through that row's own button, so a key and a click run the same operation.
-  function refsKey(key) {
+  // Focuses a field by its id. Returns false when the page has no such field.
+  function focusField(id) {
+    const field = document.getElementById(id);
+    if (!field) {
+      return false;
+    }
+    field.focus();
+    return true;
+  }
+
+  // Keys for the selected change in a jj log, named after lazyjj's log tab where it has one. Each key acts through
+  // the inspector's own control, so a key and a click run the same operation. r moves to the rebase destination.
+  function jjLogKey(key) {
     if (key === 'n') {
-      const field = document.getElementById('branch-name');
-      if (!field) {
-        return false;
-      }
-      field.focus();
-      return true;
+      return clickControl('[data-write="jj-new-on"]');
+    }
+    if (key === 'D') {
+      return clickControl('[data-write="jj-duplicate"]');
+    }
+    if (key === 's') {
+      return clickControl('[data-write="jj-squash-parent"]');
+    }
+    if (key === 'a') {
+      return clickControl('[data-write="jj-abandon"]');
+    }
+    if (key === 'd') {
+      return clickFromAnchor('a[data-action="jj.describe"]');
+    }
+    if (key === 'r') {
+      return focusField('rebase-destination');
+    }
+    return false;
+  }
+
+  // Keys for the Refs view. n focuses the new-branch field, or the new-bookmark field in jj. In git, Enter, Space,
+  // d and g act on the focused row. In jj, b moves the focused bookmark and d deletes it. Each acts through that row's
+  // own button, so a key and a click run the same operation.
+  function refsKey(key) {
+    const jj = repoVcs() === 'jj';
+    if (key === 'n') {
+      return focusField(jj ? 'bookmark-name' : 'branch-name');
     }
     // Only the row itself takes these keys. A focused button in the row keeps its own Enter and Space.
     const active = document.activeElement;
@@ -201,7 +232,13 @@
       return false;
     }
     let selector = null;
-    if (key === 'Enter' || key === 'Space') {
+    if (jj) {
+      if (key === 'b') {
+        selector = '[data-write="jj-bookmark-set"]';
+      } else if (key === 'd') {
+        selector = '[data-write="jj-bookmark-delete"]';
+      }
+    } else if (key === 'Enter' || key === 'Space') {
       selector = '[data-write="branch-switch"], [data-write="stash-apply"]';
     } else if (key === 'd') {
       selector = '[data-write="branch-delete"], [data-write="stash-drop"]';
@@ -392,6 +429,11 @@
     }
 
     if (currentView() === 'status' && repoVcs() === 'jj' && jjWorkingCopyKey(key)) {
+      event.preventDefault();
+      return;
+    }
+
+    if (currentView() === 'log' && repoVcs() === 'jj' && jjLogKey(key)) {
       event.preventDefault();
       return;
     }
