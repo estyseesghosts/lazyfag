@@ -1,0 +1,147 @@
+/*
+ * Geist Phosphor design tokens, from docs/design/design.md section 1 and the
+ * mockup in docs/design/mockups.html. Dark is the default. Light applies when
+ * the browser asks for it through prefers-color-scheme. The design defines no
+ * stored override, so none is offered.
+ */
+
+/* Fonts, served same-origin under the page's font-src 'self' policy. */
+
+@font-face {
+  font-family: "Geist";
+  src: url(/assets/fonts/Geist-VariableFont_wght.ttf) format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url(/assets/fonts/GeistMono-VariableFont_wght.ttf) format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Geist Dark */
+
+:root {
+  color-scheme: dark;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --content: #000;
+  --sidebar: #000;
+  --inspector: #000;
+  --floating: #000;
+  --frame: #0c0c10;
+  --frame-scan: rgb(255 255 255 / 3%);
+  --structure: #34343e;
+  --control-outline: #6a6a78;
+  --control-outline-hover: #a8a8b4;
+  --floating-outline: #8a8a98;
+  --window-outline: #4a4a56;
+  --hover-fill: #16161c;
+  --pressed-fill: #1a1a20;
+  --alt-row: #0e0d11;
+  --ink: #fff;
+  --ink-muted: #a8a8b4;
+  --ink-dim: #7c7c88;
+  --ink-disabled: #5a5a66;
+  --scrim: rgb(0 0 0 / 60%);
+  --action-from: #ff5a8d;
+  --action-to: #ff447e;
+  --action-ink: #000;
+  --selection-from: #ff4f86;
+  --selection-to: #f23c7b;
+  --selection-ink: #000;
+  --unfocused-outline: #6a6a78;
+  --unfocused-ink: #fff;
+  --inactive-outline: #34343e;
+  --inactive-ink: #a8a8b4;
+  --link: #ff6f9c;
+  --focus: #ff4f86;
+  --focus-glow: 0 0 10px rgb(255 79 134 / 35%);
+  --chosen-fill: #ffffff;
+  --chosen-ink: #000;
+  --tooltip-fill: #fff;
+  --tooltip-ink: #000;
+  --signal-running: #45e0a8;
+  --signal-running-text: #45e0a8;
+  --signal-paused: #ffc23d;
+  --signal-paused-text: #ffc23d;
+  --signal-failed: #ff4a3d;
+  --signal-failed-text: #ff4a3d;
+  --signal-info: #5ba0ff;
+  --signal-info-text: #5ba0ff;
+  --signal-debug: #b68cff;
+  --signal-debug-text: #b68cff;
+  --progress-fill: #fff;
+  --identity: #ff4f86;
+  --glow-selection: 0 0 10px rgb(255 79 134 / 22%);
+  --glow-action: 0 0 12px rgb(255 79 134 / 28%);
+  --glow-running: 0 0 6px #45e0a8, 0 0 12px rgb(69 224 168 / 40%);
+  --glow-failed: 0 0 6px #ff4a3d, 0 0 12px rgb(255 74 61 / 40%);
+  --glow-destructive: 0 0 14px rgb(255 74 61 / 35%);
+  --glow-beam: 0 0 10px #ff4f86;
+  --shadow-floating: 0 20px 50px #000;
+  --light-ring: none;
+}
+
+/* Geist Light */
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --content: #fff;
+    --sidebar: #fff;
+    --inspector: #fff;
+    --floating: #fff;
+    --frame: #f1f1f4;
+    --frame-scan: rgb(0 0 0 / 3.5%);
+    --structure: #d6d6de;
+    --control-outline: #8a8a96;
+    --control-outline-hover: #55555f;
+    --floating-outline: #55555f;
+    --window-outline: #b4b4be;
+    --hover-fill: #ececf0;
+    --pressed-fill: #e2e2e8;
+    --alt-row: #f7f7f9;
+    --ink: #0a0a0e;
+    --ink-muted: #55555f;
+    --ink-dim: #6e6e7a;
+    --ink-disabled: #a0a0aa;
+    --scrim: rgb(0 0 0 / 35%);
+    --action-hover-from: #ff6e98;
+    --action-hover-to: #ff5a8d;
+    --inactive-outline: #d6d6de;
+    --inactive-ink: #55555f;
+    --unfocused-outline: #8a8a96;
+    --unfocused-ink: #0a0a0e;
+    --link: #c21f5c;
+    --focus: #e0336d;
+    --focus-glow: 0 0 0 2px #e0336d;
+    --chosen-fill: #0a0a0e;
+    --chosen-ink: #fff;
+    --tooltip-fill: #0a0a0e;
+    --tooltip-ink: #fff;
+    --signal-running: #1fbf85;
+    --signal-running-text: #0b7a57;
+    --signal-paused: #f2a516;
+    --signal-paused-text: #8a5300;
+    --signal-failed: #f0402f;
+    --signal-failed-text: #c42618;
+    --signal-info: #3d84f5;
+    --signal-info-text: #1d5fd0;
+    --signal-debug: #8c5cf0;
+    --signal-debug-text: #6a3bcf;
+    --progress-fill: #0a0a0e;
+    --glow-selection: none;
+    --glow-action: none;
+    --glow-running: none;
+    --glow-failed: none;
+    --glow-destructive: none;
+    --glow-beam: none;
+    --shadow-floating: 0 12px 32px rgb(0 0 0 / 18%);
+    --light-ring: 0 0 0 1.5px rgb(0 0 0 / 25%);
+  }
+}

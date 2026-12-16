@@ -91,6 +91,28 @@ describe('handleRequest', () => {
     expect(response.headers.get('content-type')).toContain('text/css');
   });
 
+  test('serves the design tokens and the vendored Geist fonts from this origin', async () => {
+    const tokens = await handleRequest(request('/assets/tokens.css'), state);
+    expect(tokens.status).toBe(200);
+    expect(tokens.headers.get('content-type')).toContain('text/css');
+    for (const path of [
+      '/assets/fonts/Geist-VariableFont_wght.ttf',
+      '/assets/fonts/GeistMono-VariableFont_wght.ttf',
+    ]) {
+      const font = await handleRequest(request(path), state);
+      expect(font.status).toBe(200);
+      expect(font.headers.get('content-type')).toBe('font/ttf');
+      expect((await font.arrayBuffer()).byteLength).toBeGreaterThan(100_000);
+    }
+  });
+
+  test('does not serve files that are not in the asset list', async () => {
+    const response = await handleRequest(request('/assets/fonts/OFL.txt'), state);
+    expect(response.status).toBe(404);
+    const traversal = await handleRequest(request('/assets/../config.ts'), state);
+    expect(traversal.status).toBe(404);
+  });
+
   test('serves a health check', async () => {
     const response = await handleRequest(request('/healthz'), state);
     expect(await response.text()).toBe('ok');

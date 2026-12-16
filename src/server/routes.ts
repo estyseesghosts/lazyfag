@@ -10,9 +10,19 @@ import { allRepoViews } from './views.ts';
 
 const PUBLIC_DIR = join(import.meta.dir, '..', 'web', 'public');
 
+/** Served files, by URL path. Anything not listed here is a 404, so no path can escape the public folder. */
 const ASSETS: Readonly<Record<string, { readonly file: string; readonly type: string }>> = {
   '/assets/app.css': { file: 'app.css', type: 'text/css; charset=utf-8' },
+  '/assets/tokens.css': { file: 'tokens.css', type: 'text/css; charset=utf-8' },
   '/assets/dashboard.js': { file: 'dashboard.js', type: 'text/javascript; charset=utf-8' },
+  '/assets/fonts/Geist-VariableFont_wght.ttf': {
+    file: 'fonts/Geist-VariableFont_wght.ttf',
+    type: 'font/ttf',
+  },
+  '/assets/fonts/GeistMono-VariableFont_wght.ttf': {
+    file: 'fonts/GeistMono-VariableFont_wght.ttf',
+    type: 'font/ttf',
+  },
 };
 
 function dashboardRows(state: AppState, nowMs: number): RepoRow[] {
