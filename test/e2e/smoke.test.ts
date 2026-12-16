@@ -24,6 +24,8 @@ declare global {
     /** The write client served from /assets/writes.js. */
     lazyfagWrites?: {
       undo(repoId: string): Promise<unknown>;
+      undoLast(repoId: string): Promise<unknown>;
+      perform(repoId: string, descriptor: Record<string, unknown>): Promise<unknown>;
     };
   }
 }
