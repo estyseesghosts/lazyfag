@@ -33,3 +33,19 @@ export function formatAge(unixSeconds: number, nowMs: number): string {
   }
   return `${Math.floor(days / 365)} years ago`;
 }
+
+/** Time since an epoch-milliseconds moment, in minutes and hours within a day, for the scan line. */
+export function formatSince(timeMs: number, nowMs: number): string {
+  const minutes = Math.floor((nowMs - timeMs) / 60_000);
+  if (minutes < 1) {
+    return 'just now';
+  }
+  if (minutes < 60) {
+    return `${minutes} min ago`;
+  }
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    return `${hours} h ago`;
+  }
+  return formatAge(Math.floor(timeMs / 1000), nowMs);
+}

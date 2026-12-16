@@ -78,7 +78,11 @@ export function handleEvents(request: Request, state: AppState): Response {
             });
             return;
           case 'scan':
-            send('scan', { repoCount: event.repoCount, groupCount: event.groupCount });
+            send('scan', {
+              repoCount: event.repoCount,
+              groupCount: event.groupCount,
+              scannedAt: event.scannedAt,
+            });
             return;
         }
       }

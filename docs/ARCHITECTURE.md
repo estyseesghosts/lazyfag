@@ -130,7 +130,10 @@ carries `repos`, one cell row per repository, and `jobs`. A cell row holds
 - `repo`: one cell row, plus `updating`, when its figures change.
 - `build`: `computedAt`, `stale`, `updating`, `searchErrors`, `skippedLinks`
   and `cells` for every repository.
-- `job` and `scan`: unchanged.
+- `scan`: `repoCount`, `groupCount` and `scannedAt` (epoch milliseconds). The
+  dashboard reloads when the repository count changes, and otherwise shows
+  the new scan time.
+- `job`: unchanged.
 
 A comment heartbeat is sent every 15 seconds. At most 8 streams are open at
 once, and further clients get 503. A stream is released when its client

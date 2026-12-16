@@ -340,6 +340,34 @@ describe('browser', () => {
   }
 
   test(
+    'the dashboard Measure sizes button queues a measure with a POST and the scan line shows its age',
+    async () => {
+      const { context, page, errors } = await open('dark', '/');
+      try {
+        await page.waitForSelector('[data-monitor="measure"]', { state: 'visible' });
+        const [response] = await Promise.all([
+          page.waitForResponse(
+            (reply) =>
+              reply.url().endsWith('/api/monitor/measure') && reply.request().method() === 'POST',
+          ),
+          page.click('[data-monitor="measure"]'),
+        ]);
+        expect(response.status()).toBe(202);
+        const scan = await page.locator('[data-scan-status]').evaluate((element) => ({
+          text: element.textContent,
+          font: getComputedStyle(element).fontFamily,
+        }));
+        expect(scan.text).toMatch(/^scanned /);
+        expect(scan.font).toContain('Geist Mono');
+        expect(errors).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    },
+    SHORT_TIMEOUT,
+  );
+
+  test(
     'the write client posts with the page token and a refused undo says why',
     async () => {
       const { context, page, errors } = await open('dark', '/repos/alpha-git/status');

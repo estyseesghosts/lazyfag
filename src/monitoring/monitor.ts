@@ -80,7 +80,13 @@ export type MonitorEvent =
   | { readonly type: 'job'; readonly event: JobEvent }
   | { readonly type: 'repo'; readonly figures: RepoFigures }
   | { readonly type: 'build'; readonly view: BuildView }
-  | { readonly type: 'scan'; readonly repoCount: number; readonly groupCount: number };
+  | {
+      readonly type: 'scan';
+      readonly repoCount: number;
+      readonly groupCount: number;
+      /** When the scan finished, in epoch milliseconds. */
+      readonly scannedAt: number;
+    };
 
 /** A job failure kept for diagnostics until that job next succeeds. */
 export interface JobFailure {
@@ -177,6 +183,7 @@ export class Monitor {
   private readonly scheduler: JobScheduler;
   private readonly ttl: TtlMs;
   private readonly now: () => number;
+  private scannedAt: number | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly options: MonitorOptions) {
@@ -294,7 +301,18 @@ export class Monitor {
     if (this.buildStore === null) {
       this.buildStore = await this.loadBuildSnapshot();
     }
-    this.publish({ type: 'scan', repoCount: this.repos.length, groupCount: this.groups.length });
+    this.scannedAt = this.now();
+    this.publish({
+      type: 'scan',
+      repoCount: this.repos.length,
+      groupCount: this.groups.length,
+      scannedAt: this.scannedAt,
+    });
+  }
+
+  /** When the latest repository scan finished, in epoch milliseconds, or null before the first one. */
+  lastScanAt(): number | null {
+    return this.scannedAt;
   }
 
   /** Schedules stale figures and starts the periodic rescan. */

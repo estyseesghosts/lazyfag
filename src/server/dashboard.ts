@@ -76,5 +76,7 @@ export function dashboardModel(state: AppState, filter: DashboardFilter, nowMs: 
     counts: countsFor(everyRow),
     filter,
     warnings: state.warnings,
+    scannedAt: state.monitor.lastScanAt(),
+    nowMs,
   };
 }

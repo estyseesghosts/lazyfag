@@ -6,6 +6,7 @@
 import type { Ownership } from '../../domain/ownership.ts';
 import type { Repo } from '../../domain/repo.ts';
 import type { RepoCells } from '../cells.ts';
+import { formatSince } from '../format.ts';
 import { html, type RawHtml } from '../html.ts';
 import { renderHelp } from './help.ts';
 import { renderPage } from './shell.ts';
@@ -43,6 +44,10 @@ export interface HomeModel {
   readonly counts: SourceCounts;
   readonly filter: DashboardFilter;
   readonly warnings: readonly string[];
+  /** When the latest scan finished, in epoch milliseconds, or null before the first one. */
+  readonly scannedAt: number | null;
+  /** The request time, for relative times such as the scan age. */
+  readonly nowMs: number;
 }
 
 /** Ownership verdicts in source-list order, with their labels. */
@@ -173,8 +178,20 @@ function repoRow(row: RepoRow): RawHtml {
   </tr>`;
 }
 
+/** The toolbar: the monitor actions, then the name filter at the right. The actions post to /api/monitor. */
+function toolbar(model: HomeModel): RawHtml {
+  return html`<div class="toolbar" role="toolbar" aria-label="Repositories">
+    <button type="button" class="tool" data-monitor="rescan">Rescan</button>
+    <button type="button" class="tool" data-monitor="measure">Measure sizes</button>
+    <button type="button" class="tool" data-monitor="build-dirs">Build dirs</button>
+    <span class="tool-sep" aria-hidden="true"></span>
+    <span class="spacer"></span>
+    ${filterField(model.filter)}
+  </div>`;
+}
+
 function filterField(filter: DashboardFilter): RawHtml {
-  return html`<form class="toolbar" method="get" action="/" role="search">
+  return html`<form class="filter-form" method="get" action="/" role="search">
     <label class="filter-field">
       <span class="visually-hidden">Filter by name</span>
       <input id="filter" class="field" type="search" name="q" value="${filter.query}" placeholder="Filter by name" autocomplete="off">
@@ -216,10 +233,15 @@ function table(model: HomeModel): RawHtml {
 function statusLine(model: HomeModel): RawHtml {
   const unknown = model.counts.verdicts.unknown ?? 0;
   const noun = model.counts.all === 1 ? 'repository' : 'repositories';
-  return html`<footer class="status">
+  const scan =
+    model.scannedAt === null
+      ? 'not scanned yet'
+      : `scanned ${formatSince(model.scannedAt, model.nowMs)}`;
+  return html`<footer class="status" data-repo-total="${model.counts.all}">
     <span class="seg">${unknown === 0 ? 'no unknown owner' : `${unknown} unknown owner`}</span>
     <span class="seg">${model.counts.all} ${noun}</span>
-    <span class="seg seg-right">root <span class="mono">${model.root}</span></span>
+    <span class="seg">root <span class="mono">${model.root}</span></span>
+    <span class="seg seg-right" data-scan-status>${scan}</span>
   </footer>`;
 }
 
@@ -230,7 +252,7 @@ export function renderHome(model: HomeModel, csrfToken: string): RawHtml {
     html`<main class="win is-key">
     <header class="frame">
       <div class="title-row"><span>Repositories</span><span class="app"> — lazyfag</span></div>
-      ${filterField(model.filter)}
+      ${toolbar(model)}
     </header>
     <div class="body">
       ${sourceList(model)}
