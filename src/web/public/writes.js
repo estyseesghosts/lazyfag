@@ -92,6 +92,14 @@
         return 'Amended the last commit.';
       case 'reword':
         return 'Reworded the last commit.';
+      case 'stash-push':
+        return 'Stashed the tracked changes.';
+      case 'stash-pop':
+        return `Popped stash@{${descriptor.index}}.`;
+      case 'stash-apply':
+        return `Applied stash@{${descriptor.index}}.`;
+      case 'stash-drop':
+        return `Dropped stash@{${descriptor.index}}.`;
       case 'branch-create':
         return `Created branch ${descriptor.name}.`;
       case 'branch-switch':
@@ -101,6 +109,12 @@
       default:
         return 'Done.';
     }
+  }
+
+  // Undo reverses the last journaled operation, so a notice may offer it only when that operation is one the server undoes.
+  // Pop and apply are not undone by the journal, so their notices offer no Undo.
+  function isUndoable(kind) {
+    return kind !== 'stash-pop' && kind !== 'stash-apply';
   }
 
   // Keeps a message for the page the reload or navigation lands on.
@@ -226,7 +240,7 @@
       if (outcome === null) {
         return;
       }
-      keepNotice({ text: titleOf(descriptor), undoable: true });
+      keepNotice({ text: titleOf(descriptor), undoable: isUndoable(descriptor.kind) });
       window.location.reload();
     } catch (error) {
       showNotice(error.message || 'The write failed.', { failed: true });
@@ -248,7 +262,14 @@
     const path = control.getAttribute('data-path');
     const hunkId = control.getAttribute('data-hunk-id');
     const name = control.getAttribute('data-name');
+    const index = Number(control.getAttribute('data-index'));
     switch (kind) {
+      case 'stash-push':
+        return { kind };
+      case 'stash-pop':
+      case 'stash-apply':
+      case 'stash-drop':
+        return { kind, index };
       case 'branch-switch':
       case 'branch-delete':
         return { kind, name };

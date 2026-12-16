@@ -96,8 +96,8 @@
     return main ? main.getAttribute('data-view') : null;
   }
 
-  // Keys for the Refs view. n focuses the new-branch field. Enter, Space and d act on the focused
-  // branch row through that row's own button, so a key and a click run the same operation.
+  // Keys for the Refs view. n focuses the new-branch field. Enter, Space, d and g act on the focused
+  // row through that row's own button, so a key and a click run the same operation.
   function refsKey(key) {
     if (key === 'n') {
       const field = document.getElementById('branch-name');
@@ -113,9 +113,11 @@
     }
     let selector = null;
     if (key === 'Enter' || key === 'Space') {
-      selector = '[data-write="branch-switch"]';
+      selector = '[data-write="branch-switch"], [data-write="stash-apply"]';
     } else if (key === 'd') {
-      selector = '[data-write="branch-delete"]';
+      selector = '[data-write="branch-delete"], [data-write="stash-drop"]';
+    } else if (key === 'g') {
+      selector = '[data-write="stash-pop"]';
     }
     if (selector === null) {
       return false;
@@ -178,6 +180,16 @@
     var unstaged = counts.find((item) => /^Unstaged \d+$/.test(item.textContent.trim()));
     var remaining = unstaged ? Number(unstaged.textContent.trim().split(' ')[1]) : 1;
     (remaining === 0 ? unstage : stage).click();
+    return true;
+  }
+
+  // Clicks the first control matching the selector, when there is one that can be used.
+  function clickControl(selector) {
+    const control = document.querySelector(selector);
+    if (control === null || control.hasAttribute('disabled')) {
+      return false;
+    }
+    control.click();
     return true;
   }
 
@@ -311,6 +323,10 @@
       }
     } else if (key === ']') {
       if (moveSource(1)) {
+        event.preventDefault();
+      }
+    } else if (key === 's') {
+      if (clickControl('[data-write="stash-push"]')) {
         event.preventDefault();
       }
     } else if (key === 'v') {

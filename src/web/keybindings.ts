@@ -31,7 +31,7 @@ export const SCOPE_TITLES: Readonly<Record<KeyScope, string>> = {
   log: 'Log',
   diff: 'Diff',
   changes: 'Changes',
-  refs: 'Refs and branches',
+  refs: 'Refs, branches and stashes',
 };
 
 /** Scopes in display order. */
@@ -197,8 +197,8 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   {
     scope: 'refs',
     keys: ['Enter', 'Space'],
-    action: 'refs.checkout',
-    description: 'Switch to the focused branch',
+    action: 'refs.activate',
+    description: 'Switch to the focused branch, or apply the focused stash',
     reference:
       'lazygit Universal Select "<space>"; Return opens the row, as design section 4.6 says',
   },
@@ -206,8 +206,22 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'refs',
     keys: ['d'],
     action: 'refs.delete',
-    description: 'Delete the focused branch, after confirming',
+    description: 'Delete the focused branch, or drop the focused stash, after confirming',
     reference: 'lazygit Universal Remove "d"',
+  },
+  {
+    scope: 'refs',
+    keys: ['g'],
+    action: 'refs.pop',
+    description: 'Pop the focused stash: apply it and remove it from the list',
+    reference: 'lazygit Stash PopStash "g"',
+  },
+  {
+    scope: 'changes',
+    keys: ['s'],
+    action: 'changes.stash',
+    description: 'Stash the tracked changes, leaving the working tree clean',
+    reference: 'lazygit Files StashAllChanges "s"',
   },
 ];
 

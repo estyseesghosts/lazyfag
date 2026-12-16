@@ -81,6 +81,11 @@ describe('the Stashes source section', () => {
     const markup = await (await handleRequest(get('/repos/write-repo/refs'), state)).text();
     expect(markup).toContain('stash@{0}');
     expect(markup).toContain('listed in the source list');
+    expect(markup).toContain('data-write="stash-apply" data-index="0"');
+    expect(markup).toContain('data-write="stash-pop" data-index="0"');
+    expect(markup).toContain('data-write="stash-drop" data-index="0"');
+    const status = await (await handleRequest(get('/repos/write-repo/status'), state)).text();
+    expect(status).toContain('data-write="stash-push"');
   });
 });
 

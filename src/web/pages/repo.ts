@@ -16,6 +16,7 @@ import type {
   StagingHunk,
   StagingSide,
   StagingView,
+  StashEntry,
   StatusView,
 } from '../../domain/views.ts';
 import type { Appearance } from '../appearance.ts';
@@ -457,6 +458,7 @@ function writeToolbar(repoId: string): RawHtml {
   return html`<div class="toolbar" role="toolbar" aria-label="Write">
     <button type="button" class="tool" data-write="stage-all">Stage all</button>
     <button type="button" class="tool" data-write="unstage-all">Unstage all</button>
+    <button type="button" class="tool" data-write="stash-push">Stash</button>
     <span class="spacer"></span>
     <a class="btn btn-primary" href="${repoViewHref(repoId, 'commit')}">Commit staged<span class="shortcut">Ctrl Enter</span></a>
   </div>`;
@@ -588,6 +590,42 @@ function branchForm(repoId: string): RawHtml {
   </form>`;
 }
 
+/** The actions of one stash row: apply keeps the entry, pop applies and drops it, drop only drops it. */
+function stashActions(index: number): RawHtml {
+  return html`<td class="row-actions">
+    <button type="button" class="btn btn-small" data-write="stash-apply" data-index="${index}">Apply</button>
+    <button type="button" class="btn btn-small" data-write="stash-pop" data-index="${index}">Pop</button>
+    <button type="button" class="btn btn-tertiary btn-small" data-write="stash-drop" data-index="${index}">Drop</button>
+  </td>`;
+}
+
+/** One stash row. In a writable repository it takes keyboard focus and offers its actions. */
+function stashRow(entry: StashEntry, writable: boolean): RawHtml {
+  const cells = html`<td class="mono">stash@{${entry.index}}</td><td>${entry.message}</td>${writable ? stashActions(entry.index) : ''}`;
+  if (writable) {
+    return html`<tr data-ref-row data-list-item tabindex="-1">${cells}</tr>`;
+  }
+  return html`<tr>${cells}</tr>`;
+}
+
+/** The stash entries of a git repository, below the branches. jj has no stash, so it shows none. */
+function stashSection(model: RepoWindowModel, writable: boolean): RawHtml {
+  if (model.vcs !== 'git') {
+    return html``;
+  }
+  const load = model.stashes;
+  if (load.data === null) {
+    return html`<h3 class="inspector-subhead">Stashes</h3>${errorBlock(load)}`;
+  }
+  if (load.data.length === 0) {
+    return html`<h3 class="inspector-subhead">Stashes</h3><p class="empty">No stashes.</p>`;
+  }
+  return html`<h3 class="inspector-subhead">Stashes</h3><table class="table">
+    <thead><tr><th scope="col">Stash</th><th scope="col">Message</th>${writable ? html`<th scope="col">Actions</th>` : ''}</tr></thead>
+    <tbody>${load.data.map((entry) => stashRow(entry, writable))}</tbody>
+  </table>`;
+}
+
 function refsView(model: RepoWindowModel): RawHtml {
   const load = model.refs;
   const data = load.data;
@@ -596,13 +634,14 @@ function refsView(model: RepoWindowModel): RawHtml {
   }
   const writable = model.writeRefusal === null && model.vcs === 'git';
   const form = writable ? branchForm(model.repo.id) : '';
-  if (data.length === 0) {
-    return html`${form}<p class="empty">No branches, bookmarks or tags.</p>`;
-  }
-  return html`${form}<table class="table">
+  const branches =
+    data.length === 0
+      ? html`<p class="empty">No branches, bookmarks or tags.</p>`
+      : html`<table class="table">
     <thead><tr><th scope="col">Kind</th><th scope="col">Name</th><th scope="col">Target</th><th scope="col">Upstream</th>${writable ? html`<th scope="col">Actions</th>` : ''}</tr></thead>
     <tbody>${data.map((ref) => refRow(ref, writable))}</tbody>
   </table>`;
+  return html`${form}${branches}${stashSection(model, writable)}`;
 }
 
 /** The commit view: the composer for a writable git repository, or the reason there is none. */

@@ -42,21 +42,23 @@ Scope: Repository window.
 
 Scope: Changes.
 
-| Keys    | Action                                                  | Reference                          |
-| ------- | ------------------------------------------------------- | ---------------------------------- |
-| `Space` | Stage or unstage the focused file or hunk               | lazygit Universal Select "<space>" |
-| `a`     | Stage all changes, or unstage them when all are staged  | lazygit Files ToggleStagedAll "a"  |
-| `d`     | Discard the focused hunk, or the file, after confirming | lazygit Universal Remove "d"       |
+| Keys    | Action                                                    | Reference                          |
+| ------- | --------------------------------------------------------- | ---------------------------------- |
+| `Space` | Stage or unstage the focused file or hunk                 | lazygit Universal Select "<space>" |
+| `a`     | Stage all changes, or unstage them when all are staged    | lazygit Files ToggleStagedAll "a"  |
+| `d`     | Discard the focused hunk, or the file, after confirming   | lazygit Universal Remove "d"       |
+| `s`     | Stash the tracked changes, leaving the working tree clean | lazygit Files StashAllChanges "s"  |
 
-## Refs and branch keys
+## Refs, branch and stash keys
 
-Scope: Refs and branches.
+Scope: Refs, branches and stashes.
 
-| Keys               | Action                                            | Reference                                                                            |
-| ------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `n`                | Move to the field that names a new branch at HEAD | lazygit Universal New "n"                                                            |
-| `Enter` or `Space` | Switch to the focused branch                      | lazygit Universal Select "<space>"; Return opens the row, as design section 4.6 says |
-| `d`                | Delete the focused branch, after confirming       | lazygit Universal Remove "d"                                                         |
+| Keys               | Action                                                                 | Reference                                                                            |
+| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `n`                | Move to the field that names a new branch at HEAD                      | lazygit Universal New "n"                                                            |
+| `Enter` or `Space` | Switch to the focused branch, or apply the focused stash               | lazygit Universal Select "<space>"; Return opens the row, as design section 4.6 says |
+| `d`                | Delete the focused branch, or drop the focused stash, after confirming | lazygit Universal Remove "d"                                                         |
+| `g`                | Pop the focused stash: apply it and remove it from the list            | lazygit Stash PopStash "g"                                                           |
 
 ## Log keys
 
