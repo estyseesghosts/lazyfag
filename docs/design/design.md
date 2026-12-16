@@ -247,7 +247,7 @@ I also checked the spec's contrast claims with a script. All checked pairs passe
 The list below is everything I had to decide that neither source covers. Each one is a proposal.
 
 1. Web translations of the native window model: repo as a browser page at a URL, tab-per-repo or a new window, and how "window is key" maps to page focus.
-2. Fonts. Geist is not vendored in lazyfag. faggit's CSS references `/_/static/geist-sans.ttf` and `geist-mono.ttf`. I did not check that those files exist in the repo. The mockup falls back to system fonts, and the screenshot reflects that. Font licensing and vendoring need a check before shipping.
+2. Fonts. **Resolved.** The owner confirmed that Geist is open-licensed. lazyfag vendors the Geist and Geist Mono variable fonts in `src/web/public/fonts/` (`Geist-VariableFont_wght.ttf`, `GeistMono-VariableFont_wght.ttf`) with the SIL Open Font License text in `OFL.txt` beside them. faggit's `/_/static/` paths are not used. The mockup still falls back to system fonts, and its screenshot reflects that.
 3. Dashboard columns Size, Build dirs and Activity are shown as "not scanned" until M2. The Activity column's content (changed files, behind counts) is my choice of summary.
 4. Ownership verdict colours. Verdicts are text. Only `unknown` gets a Paused light. Using a signal for "mine" or "not mine" would invent meaning, so I did not.
 5. Mapping of "unknown" to Paused. Spec 3.3 defines Paused as "needs attention," which I read as a decision the user must make. That reading is mine.
@@ -284,3 +284,48 @@ The owner approved this proposal. Conflicts resolve as follows. First, progress 
 Keybindings are not final until they're cross-checked against lazygit (private-gitignore/lazygit, pkg/config/user_config.go defaults) and lazyjj. Follow their vocabulary where it's sane, and avoid common browser shortcuts such as Ctrl/Cmd+T, W, L, R, F, P, D, N, K, F5, F6, F11, F12, Alt+Left/Right, Ctrl+Tab, Backspace navigation, and Space scrolling outside lists. Record the final table in docs/keybindings.md, generated from one source of truth in code.
 
 The owner also asked for a keybinding help panel, opened with `?` and closed with Esc or `?`. It lists every binding for the current screen grouped by section, is styled as a HIG panel with the approved tokens, is generated from the same keybinding table, and is keyboard- and focus-trap-correct.
+
+## Owner addendum
+
+The owner asked for two features after the proposal was approved. Both are
+recorded here with where they sit on the screens. The placements are my
+proposal and need the owner's confirmation before they are treated as
+approved, because neither appears in the mockups.
+
+### Appearance preference
+
+The owner asked for the appearance to follow the system by default and to be
+overridable. The override is a Preferences window, not a control on the
+dashboard, because app settings live in a Preferences window (HIG).
+
+- Entry point: a Preferences item in the dashboard toolbar, after the
+  Rescan, Measure sizes and Build dirs actions and before the filter field
+  (section 4.1). It opens the Preferences window at `/preferences`.
+- The window has one setting, Appearance, as a segmented control with System,
+  Light and Dark. System is the default. The chosen segment uses the chosen
+  segment fill from section 1.
+- Storage: the choice is a cookie named `lazyfag-appearance`, for one year,
+  for this site only. The server writes it to the root element as
+  `data-appearance`, so the first paint has the right colours and nothing
+  flashes.
+- System keeps the `prefers-color-scheme` rule. Light and Dark override it
+  whatever the system says.
+
+### jj Evolution list
+
+The owner asked to see how a jj change has been rewritten. The list sits in
+the log inspector (section 4.4), which is shown for jj repositories only.
+
+- Placement: an "Evolution" section below the inspector's evidence line. It
+  lists earlier versions, newest first, each with its short commit id, how
+  long ago its operation finished, and the operation's description (for
+  example "describe commit" or "snapshot working copy").
+- Keyboard: `v` in the log moves focus to the first version, Tab moves to the
+  next, and Enter opens the selected version's interdiff. The key has no
+  lazyjj or lazygit counterpart, because neither has an evolog key.
+- Interdiff: choosing a version opens the diff view (section 4.5) with a note
+  that it is an interdiff from the earlier version to the next newer one. The
+  file list and patch then show the change between those two versions.
+- Versions whose successor changes no file content show "No changed files."
+  This is correct, because jj records snapshot and description-only versions
+  in the evolog.
