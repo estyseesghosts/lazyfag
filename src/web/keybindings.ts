@@ -151,6 +151,13 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     reference: 'lazygit Universal Undo "z"',
   },
   {
+    scope: 'window',
+    keys: ['Ctrl+Enter'],
+    action: 'composer.submit',
+    description: 'Commit or save the message in the composer',
+    reference: 'design section 4.10; lazygit Universal Confirm "<enter>" in commit panel',
+  },
+  {
     scope: 'changes',
     keys: ['Space'],
     action: 'changes.toggle',
@@ -181,6 +188,52 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
  * allowed in exactly one scope; see SPACE_EXCEPTION_SCOPE.
  */
 export const FORBIDDEN_KEYS: readonly string[] = ['Space', 'Backspace', 'F5', 'F6', 'F11', 'F12'];
+
+/**
+ * Letters (and Tab) that Ctrl or Cmd reserves in the browser or the host:
+ * T, W, L, R, F, P, D, N, K, S, U and Tab. A binding may not use these with
+ * Ctrl or Meta. Ctrl+Enter is not reserved, so the composer may use it.
+ */
+export const RESERVED_CHORD_KEYS: readonly string[] = [
+  't',
+  'w',
+  'l',
+  'r',
+  'f',
+  'p',
+  'd',
+  'n',
+  'k',
+  's',
+  'u',
+  'tab',
+];
+
+/** Alt chords the browser reserves for navigation. */
+export const RESERVED_ALT_CHORDS: readonly string[] = [
+  'Alt+ArrowLeft',
+  'Alt+ArrowRight',
+  'Alt+Left',
+  'Alt+Right',
+];
+
+/**
+ * True when a binding key is a chord the browser or host reserves. Only the
+ * chords listed above count; other Ctrl, Meta or Alt chords are allowed.
+ * Keys are written as "Ctrl+Enter", "Meta+t" or "Alt+ArrowLeft".
+ */
+export function isReservedChord(key: string): boolean {
+  const parts = key.split('+');
+  const name = (parts[parts.length - 1] ?? '').toLowerCase();
+  const modifiers = parts.slice(0, -1);
+  if (
+    modifiers.some((modifier) => modifier === 'Ctrl' || modifier === 'Meta') &&
+    RESERVED_CHORD_KEYS.includes(name)
+  ) {
+    return true;
+  }
+  return RESERVED_ALT_CHORDS.includes(key);
+}
 
 /** Bindings that apply on one page: the global ones plus the page's own scope. */
 export function bindingsFor(scope: KeyScope): readonly KeyBinding[] {

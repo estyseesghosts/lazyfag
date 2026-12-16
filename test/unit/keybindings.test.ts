@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   FORBIDDEN_KEYS,
+  isReservedChord,
   KEY_BINDINGS,
   type KeyBinding,
   SPACE_EXCEPTION_SCOPE,
@@ -21,9 +22,6 @@ const LAZYGIT_CONFIG = join(
   'user_config.go',
 );
 
-/** Browser shortcuts the table must never use, written as they would appear in a binding. */
-const BROWSER_CHORDS = ['ctrl+', 'meta+', 'alt+', 'cmd+'];
-
 function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 }
@@ -37,11 +35,24 @@ describe('keybinding table', () => {
           continue;
         }
         expect(FORBIDDEN_KEYS).not.toContain(key);
-        const lower = key.toLowerCase();
-        for (const chord of BROWSER_CHORDS) {
-          expect(lower.startsWith(chord)).toBe(false);
-        }
+        expect(isReservedChord(key)).toBe(false);
       }
+    }
+  });
+
+  test('the reserved-chord check rejects browser chords and allows the others', () => {
+    for (const reserved of [
+      'Ctrl+t',
+      'Ctrl+W',
+      'Meta+l',
+      'Ctrl+Tab',
+      'Alt+ArrowLeft',
+      'Alt+Right',
+    ]) {
+      expect(isReservedChord(reserved)).toBe(true);
+    }
+    for (const allowed of ['Ctrl+Enter', 'Ctrl+j', 'Alt+x', 'Ctrl+Shift+Enter', 'a', 'Space']) {
+      expect(isReservedChord(allowed)).toBe(false);
     }
   });
 

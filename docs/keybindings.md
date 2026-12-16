@@ -28,14 +28,15 @@ Scope: Dashboard.
 
 Scope: Repository window.
 
-| Keys | Action                                         | Reference                         |
-| ---- | ---------------------------------------------- | --------------------------------- |
-| `[`  | Show the previous view in the source list      | lazygit PrevTab "["               |
-| `]`  | Show the next view in the source list          | lazygit NextTab "]"               |
-| `c`  | Open the commit message for the staged changes | lazygit Files CommitChanges "c"   |
-| `A`  | Open the message of HEAD to amend it           | lazygit Files AmendLastCommit "A" |
-| `r`  | Open the message of HEAD to reword it          | lazygit Commits RenameCommit "r"  |
-| `z`  | Undo the last operation of this repository     | lazygit Universal Undo "z"        |
+| Keys         | Action                                         | Reference                                                                |
+| ------------ | ---------------------------------------------- | ------------------------------------------------------------------------ |
+| `[`          | Show the previous view in the source list      | lazygit PrevTab "["                                                      |
+| `]`          | Show the next view in the source list          | lazygit NextTab "]"                                                      |
+| `c`          | Open the commit message for the staged changes | lazygit Files CommitChanges "c"                                          |
+| `A`          | Open the message of HEAD to amend it           | lazygit Files AmendLastCommit "A"                                        |
+| `r`          | Open the message of HEAD to reword it          | lazygit Commits RenameCommit "r"                                         |
+| `z`          | Undo the last operation of this repository     | lazygit Universal Undo "z"                                               |
+| `Ctrl+Enter` | Commit or save the message in the composer     | design section 4.10; lazygit Universal Confirm "<enter>" in commit panel |
 
 ## Changes keys
 

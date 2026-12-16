@@ -196,6 +196,16 @@
   }
 
   document.addEventListener('keydown', (event) => {
+    // Ctrl+Enter submits the composer from anywhere in it, including its fields.
+    var chord = (event.ctrlKey ? 'Ctrl+' : '') + event.key;
+    if (chord === 'Ctrl+Enter' && !event.altKey && !event.metaKey) {
+      const composer = document.getElementById('composer');
+      if (composer) {
+        event.preventDefault();
+        composer.requestSubmit();
+      }
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
