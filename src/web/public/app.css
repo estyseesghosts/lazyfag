@@ -413,6 +413,23 @@ body {
   background: var(--hover-fill);
 }
 
+/* Read-only rows of the source list: branches and remotes. They are not links, so they never move the view. */
+.source-item {
+  align-items: center;
+  box-sizing: border-box;
+  color: var(--ink-muted);
+  display: flex;
+  font: 400 13px / 18px var(--font-sans);
+  gap: 8px;
+  height: 26px;
+  padding: 0 8px 0 10px;
+}
+
+.source-item.is-current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .log-table tr {
   height: 26px;
 }

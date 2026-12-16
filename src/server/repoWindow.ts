@@ -193,11 +193,10 @@ export async function loadRepoWindow(
             ? readJjCommitDetail(workspace, selected, options)
             : readGitCommitDetail(gitTarget, selected, options),
         );
-  const refs = wanted('refs')
-    ? await attempt(() =>
-        vcs === 'jj' ? readJjRefs(workspace, options) : readGitRefs(gitTarget, options),
-      )
-    : empty;
+  // Refs are read for every view, because the source list shows the branches on each one.
+  const refs = await attempt(() =>
+    vcs === 'jj' ? readJjRefs(workspace, options) : readGitRefs(gitTarget, options),
+  );
   const operations = wanted('operations')
     ? await attempt(() =>
         vcs === 'jj' ? readJjOperations(workspace, OPERATION_LIMIT, options) : Promise.resolve([]),

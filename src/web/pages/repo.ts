@@ -482,6 +482,41 @@ function composerView(model: RepoWindowModel, load: ViewLoad<ComposerView>): Raw
     </aside>`;
 }
 
+/** The branches (or bookmarks for jj) of a repository, as read-only source-list rows. */
+function branchItems(model: RepoWindowModel): RawHtml {
+  const data = model.refs.data;
+  if (data === null) {
+    return html``;
+  }
+  const kind = model.vcs === 'jj' ? 'bookmark' : 'branch';
+  const branches = data.filter((ref) => ref.kind === kind);
+  if (branches.length === 0) {
+    return html`<li class="source-item"><span class="muted">None</span></li>`;
+  }
+  return html`${branches.map((ref) => {
+    const track =
+      ref.ahead === null || ref.behind === null
+        ? ''
+        : ref.ahead > 0
+          ? `ahead ${ref.ahead}`
+          : ref.behind > 0
+            ? `behind ${ref.behind}`
+            : '';
+    return html`<li class="source-item${ref.current ? ' is-current' : ''}"><span>${ref.name}</span>${track === '' ? '' : html`<span class="trail">${track}</span>`}</li>`;
+  })}`;
+}
+
+/** The remotes of a repository, as read-only source-list rows with their hosting owner. */
+function remoteItems(model: RepoWindowModel): RawHtml {
+  if (model.repo.remotes.length === 0) {
+    return html`<li class="source-item"><span class="muted">None</span></li>`;
+  }
+  return html`${model.repo.remotes.map(
+    (remote) =>
+      html`<li class="source-item"><span>${remote.name}</span>${remote.owner === null ? '' : html`<span class="trail">${remote.owner}</span>`}</li>`,
+  )}`;
+}
+
 /** The commit view: the composer for a writable git repository, or the reason there is none. */
 function commitView(model: RepoWindowModel): RawHtml {
   if (model.composer === null) {
@@ -549,6 +584,10 @@ export function renderRepoWindow(
         <p class="source-heading is-first">Repository</p>
         <ul class="source-list">${repoViews}</ul>
         ${writeViews.length === 0 ? '' : html`<p class="source-heading">Write</p><ul class="source-list">${writeViews}</ul>`}
+        <p class="source-heading">${model.vcs === 'jj' ? 'Bookmarks' : 'Branches'}</p>
+        <ul class="source-list">${branchItems(model)}</ul>
+        <p class="source-heading">Remotes</p>
+        <ul class="source-list">${remoteItems(model)}</ul>
       </nav>
       <section class="pane${splitPane ? ' is-split' : ''}" aria-label="${VIEW_LABELS[model.view]}">
         ${content(model, nowMs)}

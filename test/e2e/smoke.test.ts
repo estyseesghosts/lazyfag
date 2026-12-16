@@ -265,6 +265,45 @@ describe('browser', () => {
       );
 
       test(
+        'the source list shows branches and remotes as read-only rows in the token colours',
+        async () => {
+          const { context, page, errors } = await open(scheme, '/repos/alpha-git/status');
+          try {
+            await page.waitForSelector('nav.source .source-item', { state: 'visible' });
+            const facts = await page.evaluate(() => {
+              const current = document.querySelector('nav.source .source-item.is-current');
+              const plain = document.querySelector('nav.source .source-item:not(.is-current)');
+              return {
+                currentText: current?.textContent ?? '',
+                currentColor: current === null ? '' : getComputedStyle(current).color,
+                plainColor: plain === null ? '' : getComputedStyle(plain).color,
+                plainFont: plain === null ? '' : getComputedStyle(plain).fontSize,
+                linksInItems: document.querySelectorAll('nav.source .source-item a').length,
+                remoteText: [...document.querySelectorAll('nav.source .source-item')]
+                  .map((item) => item.textContent)
+                  .join('|'),
+              };
+            });
+            const colors =
+              scheme === 'dark'
+                ? { current: 'rgb(255, 255, 255)', plain: 'rgb(168, 168, 180)' }
+                : { current: 'rgb(10, 10, 14)', plain: 'rgb(85, 85, 95)' };
+            expect(facts.currentText).toContain('main');
+            expect(facts.currentColor).toBe(colors.current);
+            expect(facts.plainColor).toBe(colors.plain);
+            expect(facts.plainFont).toBe('13px');
+            expect(facts.linksInItems).toBe(0);
+            expect(facts.remoteText).toContain('origin');
+            expect(facts.remoteText).toContain('estyseesghosts');
+            expect(errors).toEqual([]);
+          } finally {
+            await context.close();
+          }
+        },
+        SHORT_TIMEOUT,
+      );
+
+      test(
         'the help panel opens with ?, traps focus, and closes with Escape',
         async () => {
           const { context, page, errors } = await open(scheme, '/repos/alpha-git/status');
