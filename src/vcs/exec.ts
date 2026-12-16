@@ -427,7 +427,8 @@ export async function runJjRead(
 ): Promise<CommandResult> {
   assertJjReadAllowed(args);
   const argv: string[] = ['jj', ...JJ_GLOBAL_ARGS, '-R', workspacePath, ...args];
-  return spawnCommand(argv, options);
+  // Paths in jj's output are relative to the workspace, so run it from there.
+  return spawnCommand(argv, { cwd: workspacePath, ...options });
 }
 
 /**
