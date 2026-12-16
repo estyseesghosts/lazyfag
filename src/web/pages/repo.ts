@@ -4,19 +4,18 @@
  * docs/design/design.md section 4.2 and the views of 4.3 to 4.7.
  */
 
-import {
-  REPO_VIEWS,
-  type RepoView,
-  type RepoWindowModel,
-  type ViewLoad,
-} from '../../domain/repoWindow.ts';
+import type { RepoView, RepoWindowModel, ViewLoad } from '../../domain/repoWindow.ts';
 import type {
+  ComposerView,
   DiffFile,
   DiffLine,
   GraphRow,
   LogEntry,
   OperationEntry,
   RefEntry,
+  StagingHunk,
+  StagingSide,
+  StagingView,
   StatusView,
 } from '../../domain/views.ts';
 import { formatAge } from '../format.ts';
@@ -31,7 +30,21 @@ const VIEW_LABELS: Readonly<Record<RepoView, string>> = {
   refs: 'Refs',
   worktrees: 'Worktrees',
   operations: 'Operations',
+  commit: 'Commit message',
 };
+
+/** Views under the Repository heading of the source list. */
+const REPOSITORY_VIEWS: readonly RepoView[] = [
+  'status',
+  'log',
+  'diff',
+  'refs',
+  'worktrees',
+  'operations',
+];
+
+/** Subject length the composer's readout measures against, from the design's composer section. */
+const SUBJECT_GUIDE = 72;
 
 /** Address of one view of a repository window, with an optional query. */
 export function repoViewHref(repoId: string, view: RepoView, query: string = ''): string {
@@ -275,10 +288,173 @@ function worktreesView(model: RepoWindowModel): RawHtml {
   </table>`;
 }
 
+/** The old-side and new-side line numbers a hunk header starts at. */
+function hunkStarts(header: string): { oldLine: number; newLine: number } {
+  const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(header);
+  return { oldLine: Number(match?.[1] ?? 1), newLine: Number(match?.[2] ?? 1) };
+}
+
+/** One staging diff line with both line numbers, counted from the hunk header. */
+function stagingLines(hunk: StagingHunk): RawHtml {
+  const start = hunkStarts(hunk.header);
+  let oldLine = start.oldLine;
+  let newLine = start.newLine;
+  return html`${hunk.lines.map((line) => {
+    const marker = line.charAt(0);
+    const text = line.slice(1);
+    if (marker === '+') {
+      const row = html`<div class="diff-line diff-add"><span class="diff-no"></span><span class="diff-no">${newLine}</span><span class="diff-sign">+</span><span class="diff-text">${text}</span></div>`;
+      newLine += 1;
+      return row;
+    }
+    if (marker === '-') {
+      const row = html`<div class="diff-line diff-del"><span class="diff-no">${oldLine}</span><span class="diff-no"></span><span class="diff-sign">-</span><span class="diff-text">${text}</span></div>`;
+      oldLine += 1;
+      return row;
+    }
+    if (marker === '\\') {
+      return html`<div class="diff-line"><span class="diff-no"></span><span class="diff-no"></span><span class="diff-sign">\\</span><span class="diff-text">${text}</span></div>`;
+    }
+    const row = html`<div class="diff-line"><span class="diff-no">${oldLine}</span><span class="diff-no">${newLine}</span><span class="diff-sign"></span><span class="diff-text">${text}</span></div>`;
+    oldLine += 1;
+    newLine += 1;
+    return row;
+  })}`;
+}
+
+/** The changes pane of the staging view: the segmented side control and one row per file. */
+function changesPane(repoId: string, staging: StagingView): RawHtml {
+  const sideHref = (side: StagingSide): string => `${repoViewHref(repoId, 'status')}?side=${side}`;
+  const onUnstaged = staging.side === 'unstaged';
+  const rows = staging.changes.map((change) => {
+    const checked = staging.side === 'staged';
+    const current = staging.selectedPath === change.path;
+    const href = `${sideHref(staging.side)}&file=${encodeURIComponent(change.path)}`;
+    return html`<div class="file-row${current ? ' is-selected' : ''}">
+      <button type="button" class="check${checked ? ' is-on' : ''}" data-write="${checked ? 'unstage-paths' : 'stage-paths'}" data-path="${change.path}" aria-pressed="${checked ? 'true' : 'false'}" aria-label="${checked ? 'Unstage' : 'Stage'} ${change.path}"></button>
+      <a class="file-link" data-list-item href="${href}"><span class="path">${change.oldPath === null ? change.path : `${change.oldPath} → ${change.path}`}</span> <span class="file-state">${change.state}</span></a>
+    </div>`;
+  });
+  return html`<section class="pane is-narrow" aria-label="Changes">
+    <header class="pane-header is-focused">Changes
+      <nav class="seg" aria-label="Index side">
+        <a class="seg-item${onUnstaged ? ' is-on' : ''}" href="${sideHref('unstaged')}"${onUnstaged ? raw(' aria-current="page"') : ''}>Unstaged ${staging.unstagedCount}</a>
+        <a class="seg-item${onUnstaged ? '' : ' is-on'}" href="${sideHref('staged')}"${onUnstaged ? '' : raw(' aria-current="page"')}>Staged ${staging.stagedCount}</a>
+      </nav>
+    </header>
+    <div class="pane-body">
+      ${rows.length === 0 ? html`<p class="empty">${onUnstaged ? 'Nothing unstaged.' : 'Nothing staged.'}</p>` : rows}
+    </div>
+  </section>`;
+}
+
+/** The patch pane: the selected file's hunks, each with its own checkbox and discard action. */
+function patchPane(staging: StagingView): RawHtml {
+  const selected = staging.selectedPath;
+  if (selected === null) {
+    return html`<section class="pane is-wide" aria-label="Patch">
+      <header class="pane-header">Patch</header>
+      <div class="pane-body"><p class="muted">Choose a file to see its hunks.</p></div>
+    </section>`;
+  }
+  const unstaged = staging.side === 'unstaged';
+  const hunkWord = staging.hunks.length === 1 ? 'hunk' : 'hunks';
+  const hunks = staging.hunks.map(
+    (hunk) => html`<div class="hunk-block">
+      <div class="hunk-row" data-hunk tabindex="-1">
+        <button type="button" class="check${unstaged ? '' : ' is-on'}" data-write="${unstaged ? 'stage-hunks' : 'unstage-hunks'}" data-path="${selected}" data-hunk-id="${hunk.id}" aria-pressed="${unstaged ? 'false' : 'true'}" aria-label="${unstaged ? 'Stage' : 'Unstage'} hunk ${hunk.header}"></button>
+        <span class="hunk-header">${hunk.header}</span>
+        ${unstaged ? html`<button type="button" class="btn btn-tertiary btn-small" data-write="discard-hunks" data-path="${selected}" data-hunk-id="${hunk.id}">Discard hunk</button>` : ''}
+      </div>
+      <div class="diff">${stagingLines(hunk)}</div>
+    </div>`,
+  );
+  return html`<section class="pane is-wide" aria-label="Patch">
+    <header class="pane-header">${selected} <span class="meta">${staging.hunks.length} ${hunkWord}</span>
+      ${unstaged && !staging.binary ? html`<button type="button" class="btn btn-tertiary btn-small" data-write="discard-paths" data-path="${selected}">Discard file</button>` : ''}
+    </header>
+    <div class="pane-body">
+      ${staging.binary ? html`<p class="muted">Binary file; no text hunks to stage.</p>` : ''}
+      ${hunks}
+      ${staging.hunks.length === 0 && !staging.binary ? html`<p class="muted">No text hunks. Staging the file stages it whole.</p>` : ''}
+    </div>
+  </section>`;
+}
+
+function stagingLayout(repoId: string, load: ViewLoad<StagingView>): RawHtml {
+  if (load.data === null) {
+    return html`${errorBlock(load)}`;
+  }
+  return html`${changesPane(repoId, load.data)}${patchPane(load.data)}`;
+}
+
+/** The toolbar of a writable git status window. Only operations the repository supports appear. */
+function writeToolbar(repoId: string): RawHtml {
+  return html`<div class="toolbar" role="toolbar" aria-label="Write">
+    <button type="button" class="tool" data-write="stage-all">Stage all</button>
+    <button type="button" class="tool" data-write="unstage-all">Unstage all</button>
+    <span class="spacer"></span>
+    <a class="btn btn-primary" href="${repoViewHref(repoId, 'commit')}">Commit staged<span class="shortcut">Ctrl Enter</span></a>
+  </div>`;
+}
+
+/** The composer: subject, body, live length readout, and the commit action. Preview beside it. */
+function composerView(model: RepoWindowModel, load: ViewLoad<ComposerView>): RawHtml {
+  const data = load.data;
+  if (data === null) {
+    return html`<section class="pane is-wide" aria-label="Message">${errorBlock(load)}</section>`;
+  }
+  const label =
+    data.mode === 'commit'
+      ? 'Commit staged changes'
+      : data.mode === 'amend'
+        ? 'Amend last commit'
+        : 'Reword last commit';
+  const noun = data.stagedFiles === 1 ? 'file' : 'files';
+  const repoId = model.repo.id;
+  return html`<section class="pane is-wide" aria-label="Message">
+      <header class="pane-header is-focused">Message</header>
+      <form class="pane-body pad-lg composer" id="composer" data-mode="${data.mode}" data-repo="${repoId}">
+        <label class="field-label" for="composer-subject">Subject</label>
+        <div class="row-inline">
+          <input id="composer-subject" class="field grow-field" name="subject" value="${data.subject}" autocomplete="off">
+          <span class="readout" data-readout>${data.subject.length} / ${SUBJECT_GUIDE}</span>
+        </div>
+        <label class="field-label field-gap" for="composer-body">Body</label>
+        <textarea id="composer-body" class="field-area field-area-tall" name="body">${data.body}</textarea>
+        <p class="field-help">Wrap the body near 72 columns. Leave a blank line after the subject.</p>
+        <div class="sheet-buttons sheet-buttons-left">
+          <a class="btn btn-tertiary" href="${repoViewHref(repoId, 'status')}">Cancel</a>
+          <button type="submit" class="btn btn-primary">${label}<span class="shortcut">Ctrl Enter</span></button>
+        </div>
+      </form>
+    </section>
+    <aside class="inspector" aria-label="Preview">
+      <header class="pane-header">Preview</header>
+      <div class="inspector-body">
+        <p class="preview-subject" data-preview-subject>${data.subject}</p>
+        <p class="preview-body" data-preview-body>${data.body}</p>
+        <p class="evidence">Staged: ${data.stagedFiles} ${noun}</p>
+      </div>
+    </aside>`;
+}
+
+/** The commit view: the composer for a writable git repository, or the reason there is none. */
+function commitView(model: RepoWindowModel): RawHtml {
+  if (model.composer === null) {
+    return html`<section class="pane" aria-label="Message"><p class="muted">${model.writeRefusal ?? 'Commits are not offered here.'}</p></section>`;
+  }
+  return composerView(model, model.composer);
+}
+
 function content(model: RepoWindowModel, nowMs: number): RawHtml {
   switch (model.view) {
     case 'status':
-      return statusView(model.status);
+      return model.staging === null
+        ? statusView(model.status)
+        : stagingLayout(model.repo.id, model.staging);
+    case 'commit':
+      return commitView(model);
     case 'log':
       return logView(model, nowMs);
     case 'diff':
@@ -302,10 +478,15 @@ export function renderRepoWindow(
   nowMs: number,
   csrfToken: string,
 ): RawHtml {
-  const sources = REPO_VIEWS.map((view) => {
-    const current = view === model.view;
-    return html`<li><a class="source-link" href="${repoViewHref(model.repo.id, view)}"${current ? raw(' aria-current="page"') : ''}>${VIEW_LABELS[view]}</a></li>`;
-  });
+  const writable = model.writeRefusal === null && model.vcs === 'git';
+  const repoViews = REPOSITORY_VIEWS.map((view) => sourceLink(model, view));
+  const writeViews = writable ? [sourceLink(model, 'commit')] : [];
+  const splitPane = model.composer !== null || model.staging !== null;
+  const stagingData = model.staging?.data ?? null;
+  const footerState =
+    stagingData === null
+      ? ''
+      : html`<span class="seg seg-state">${stagingData.unstagedCount} unstaged</span>`;
   return renderPage(
     {
       title: `${model.repo.id}, ${VIEW_LABELS[model.view]}`,
@@ -318,20 +499,42 @@ export function renderRepoWindow(
         <h1>${model.repo.id} <span class="badge">${model.vcs}</span></h1>
         <a class="back" href="/">Repositories</a>
       </div>
+      ${writable && model.view === 'status' ? writeToolbar(model.repo.id) : ''}
     </header>
     <div class="body">
       <nav class="source" aria-label="Repository views">
-        <ul class="source-list">${sources}</ul>
+        <p class="source-heading is-first">Repository</p>
+        <ul class="source-list">${repoViews}</ul>
+        ${writeViews.length === 0 ? '' : html`<p class="source-heading">Write</p><ul class="source-list">${writeViews}</ul>`}
       </nav>
-      <section class="pane" aria-label="${VIEW_LABELS[model.view]}">
+      <section class="pane${splitPane ? ' is-split' : ''}" aria-label="${VIEW_LABELS[model.view]}">
         ${content(model, nowMs)}
       </section>
     </div>
+    <div class="notice-slot" id="notices" aria-live="polite"></div>
     <footer class="status">
+      ${footerState}
       <span>${model.repo.worktreePath ?? model.repo.gitDir}</span>
-      <span>Read only</span>
+      <span class="seg-right">${model.writeRefusal ?? 'Writes go through lazyfag'}</span>
     </footer>
   </main>
-  ${renderHelp(model.view === 'log' ? ['window', 'log'] : model.view === 'diff' ? ['window', 'diff'] : ['window'])}`,
+  ${renderHelp(helpScopes(model))}`,
   );
+}
+
+/** One entry of the source list, marked when it is the current view. */
+function sourceLink(model: RepoWindowModel, view: RepoView): RawHtml {
+  const current = view === model.view;
+  return html`<li><a class="source-link" href="${repoViewHref(model.repo.id, view)}"${current ? raw(' aria-current="page"') : ''}>${VIEW_LABELS[view]}</a></li>`;
+}
+
+/** Help panel scopes for a window: the view's own keys, on top of the window's keys. */
+function helpScopes(model: RepoWindowModel): ('window' | 'log' | 'diff')[] {
+  if (model.view === 'log') {
+    return ['window', 'log'];
+  }
+  if (model.view === 'diff') {
+    return ['window', 'diff'];
+  }
+  return ['window'];
 }

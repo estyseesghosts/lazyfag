@@ -129,6 +129,11 @@ function fingerprintPathsFor(kind: FigureKind, repo: Repo): string[] {
         join(gitDir, 'index'),
         join(gitDir, 'packed-refs'),
         join(gitDir, 'refs'),
+        // A branch moves by rename into its directory, so the directory's own
+        // entry is what changes; the top-level refs listing does not see it.
+        join(repo.commonDir, 'refs', 'heads'),
+        join(repo.commonDir, 'refs', 'remotes'),
+        join(repo.commonDir, 'refs', 'tags'),
       ];
       if (repo.jj !== null) {
         paths.push(
@@ -342,6 +347,21 @@ export class Monitor {
   /** Resolves when no monitoring job is queued or running. */
   idle(): Promise<void> {
     return this.scheduler.idle();
+  }
+
+  /**
+   * Checks every figure of one repository against its fingerprint and queues
+   * the stale ones. A write calls this, so the dashboard catches up at once
+   * instead of waiting for the next rescan.
+   */
+  async refreshRepo(repoId: string): Promise<void> {
+    const repo = this.repoList().find((item) => item.id === repoId);
+    if (repo === undefined) {
+      return;
+    }
+    for (const kind of FIGURE_KINDS) {
+      await this.scheduleFigureIfStale(kind, repo);
+    }
   }
 
   /**

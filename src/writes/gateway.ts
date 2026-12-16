@@ -7,6 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { Repo } from '../domain/repo.ts';
+import { writeRefusalReason } from '../domain/writable.ts';
 import type {
   JournalBackup,
   JournalEntry,
@@ -24,19 +25,6 @@ import {
   RefusedOperation,
   readSnapshot,
 } from './operations.ts';
-
-/** Why a repository cannot take git writes at all. Null when it can. */
-export function writeRefusalReason(repo: Repo): string | null {
-  if (repo.jj !== null) {
-    return repo.jj.colocated
-      ? 'This is a colocated git and jj repository. jj is the only writer here, and jj writes arrive in M5.'
-      : 'This is a jj repository. Writes to jj repositories arrive in M5.';
-  }
-  if (repo.isBare || repo.worktreePath === null) {
-    return 'Bare repositories are read-only.';
-  }
-  return null;
-}
 
 /** Result of a write request: either done, or waiting for a confirmation token. */
 export type WriteOutcome =

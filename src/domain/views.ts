@@ -143,3 +143,37 @@ export interface EvologEntry {
   readonly timeUnix: number;
   readonly subject: string;
 }
+
+/** Which side of the git index the staging view shows. */
+export type StagingSide = 'unstaged' | 'staged';
+
+/** One hunk of a staging patch, with the content id the write API takes back. */
+export interface StagingHunk {
+  readonly id: string;
+  readonly header: string;
+  /** Header and body lines exactly as git printed them, without the trailing newline. */
+  readonly lines: readonly string[];
+  readonly additions: number;
+  readonly deletions: number;
+}
+
+/** The staging view: the changes on one side of the index, and the hunks of the selected file. */
+export interface StagingView {
+  readonly side: StagingSide;
+  /** Changes on the chosen side only. */
+  readonly changes: readonly FileChange[];
+  readonly unstagedCount: number;
+  readonly stagedCount: number;
+  readonly selectedPath: string | null;
+  readonly hunks: readonly StagingHunk[];
+  /** True when git reported no text hunks for the selected file (binary, mode-only, or new and unstaged). */
+  readonly binary: boolean;
+}
+
+/** The commit composer: the message being written and how many files the commit would include. */
+export interface ComposerView {
+  readonly mode: 'commit' | 'amend' | 'reword';
+  readonly subject: string;
+  readonly body: string;
+  readonly stagedFiles: number;
+}

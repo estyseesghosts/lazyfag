@@ -44,21 +44,22 @@ describe('repository window routes', () => {
     await rm(cacheDir, { recursive: true, force: true });
   });
 
-  test('the git window opens on status with the window markup and no write controls', async () => {
+  test('the git window opens on status with the window markup and only the git write controls', async () => {
     const response = await handleRequest(request('/repos/alpha-git/status'), state);
     expect(response.status).toBe(200);
     const body = await response.text();
     expect(body).toContain('class="win is-key"');
     expect(body).toContain('aria-current="page"');
-    expect(body).toContain('Read only');
+    expect(body).toContain('Writes go through lazyfag');
     expect(body).not.toMatch(/<form[^>]*method="post"/i);
-    expect(body).not.toMatch(/>\s*(Push|Pull|Fetch|Commit)\s*</);
+    expect(body).not.toMatch(/>\s*(Push|Pull|Fetch)\s*</);
   });
 
   test('the log view lists commits newest first with graph markup and an author flag', async () => {
     const body = await (await handleRequest(request('/repos/alpha-git/log'), state)).text();
     expect(body).toContain('<svg class="graph"');
-    expect(body.indexOf('third')).toBeLessThan(body.indexOf('first'));
+    const table = body.slice(body.indexOf('<table class="table log-table"'));
+    expect(table.indexOf('third')).toBeLessThan(table.indexOf('first'));
     expect(body).toContain('mine');
   });
 

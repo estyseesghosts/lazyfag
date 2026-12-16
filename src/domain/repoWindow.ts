@@ -2,19 +2,32 @@
 import type { WorktreeInfo } from './monitoring.ts';
 import type { Repo } from './repo.ts';
 import type {
+  ComposerView,
   DiffFile,
   DiffListEntry,
   LogPage,
   OperationEntry,
   RefEntry,
+  StagingView,
   StatusView,
 } from './views.ts';
 
 /** The views of a repository window, in source-list order. */
-export const REPO_VIEWS = ['status', 'log', 'diff', 'refs', 'worktrees', 'operations'] as const;
+export const REPO_VIEWS = [
+  'status',
+  'log',
+  'diff',
+  'refs',
+  'worktrees',
+  'operations',
+  'commit',
+] as const;
 
 /** One of the repository window's views. */
 export type RepoView = (typeof REPO_VIEWS)[number];
+
+/** Views under the Write heading of the source list. Only these are writes, and only for writable repositories. */
+export const WRITE_VIEWS: readonly RepoView[] = ['commit'];
 
 /** A failed read is shown in the window, not thrown: the window stays usable. */
 export interface ViewLoad<T> {
@@ -37,11 +50,17 @@ export interface RepoWindowModel {
   readonly repo: Repo;
   readonly vcs: 'git' | 'jj';
   readonly view: RepoView;
+  /** Why this repository takes no writes, or null when git writes are offered. */
+  readonly writeRefusal: string | null;
   readonly status: ViewLoad<StatusView>;
+  /** The index view of a writable git repository's status. Null when the window shows another view. */
+  readonly staging: ViewLoad<StagingView> | null;
   readonly log: ViewLoad<LogPage>;
   readonly logPage: number;
   readonly diff: ViewLoad<DiffView>;
   readonly refs: ViewLoad<RefEntry[]>;
   readonly worktrees: readonly WorktreeInfo[];
   readonly operations: ViewLoad<OperationEntry[]>;
+  /** The commit composer, for the commit view of a writable git repository. */
+  readonly composer: ViewLoad<ComposerView> | null;
 }

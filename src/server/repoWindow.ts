@@ -6,18 +6,20 @@
 
 import type { Repo } from '../domain/repo.ts';
 import type { DiffView, RepoView, RepoWindowModel, ViewLoad } from '../domain/repoWindow.ts';
-import type { DiffFile, DiffListEntry, EvologEntry } from '../domain/views.ts';
-
-/** Commits shown per log page. */
-const LOG_PAGE_SIZE = 100;
-
-/** Changed files listed for one diff. Larger diffs are cut and say so. */
-const DIFF_LIST_LIMIT = 2000;
-
-/** Operations shown in the operation log. */
-const OPERATION_LIMIT = 200;
-
+import type {
+  ComposerView,
+  DiffFile,
+  DiffListEntry,
+  EvologEntry,
+  FileChange,
+  StagingHunk,
+  StagingSide,
+  StagingView,
+  StatusView,
+} from '../domain/views.ts';
+import { writeRefusalReason } from '../domain/writable.ts';
 import { isMineEmail } from '../ownership/rules.ts';
+import { readHeadMessage, readRawFilePatch } from '../vcs/git/staging.ts';
 import {
   type GitDiffSource,
   readGitDiffList,
@@ -38,11 +40,24 @@ import {
 import { isGitObjectId, isJjChangeId, isJjCommitId } from '../vcs/revision.ts';
 import type { AppState } from './state.ts';
 
+/** Commits shown per log page. */
+const LOG_PAGE_SIZE = 100;
+
+/** Changed files listed for one diff. Larger diffs are cut and say so. */
+const DIFF_LIST_LIMIT = 2000;
+
+/** Operations shown in the operation log. */
+const OPERATION_LIMIT = 200;
+
 /** Query options a window view accepts. Unknown or invalid values fall back to defaults. */
 export interface RepoWindowQuery {
   readonly page: number;
   readonly revision: string | null;
   readonly file: string | null;
+  /** The index side the staging view shows. */
+  readonly side: StagingSide;
+  /** The composer mode: a new commit, or amend or reword of HEAD. */
+  readonly mode: ComposerView['mode'];
 }
 
 /** Parses the window's query string. Values that do not look like ids or paths are dropped. */
@@ -50,11 +65,15 @@ export function parseRepoWindowQuery(url: URL): RepoWindowQuery {
   const page = Number(url.searchParams.get('page') ?? '1');
   const revision = url.searchParams.get('rev');
   const file = url.searchParams.get('file');
+  const side = url.searchParams.get('side');
+  const mode = url.searchParams.get('mode');
   return {
     page: Number.isInteger(page) && page >= 1 && page <= 100000 ? page : 1,
     revision: revision !== null && isRevisionText(revision) ? revision : null,
     file:
       file !== null && file.length > 0 && file.length <= 4096 && !file.includes('\0') ? file : null,
+    side: side === 'staged' ? 'staged' : 'unstaged',
+    mode: mode === 'amend' || mode === 'reword' ? mode : 'commit',
   };
 }
 
@@ -70,6 +89,48 @@ async function attempt<T>(load: () => Promise<T>): Promise<ViewLoad<T>> {
   }
 }
 
+/** The staging view of a git status: the chosen side's files and the selected file's hunks. */
+async function loadStaging(
+  status: StatusView,
+  gitTarget: { gitDir: string; worktreePath: string },
+  query: RepoWindowQuery,
+  options: { signal: AbortSignal },
+): Promise<StagingView> {
+  const onSide = (side: StagingSide): FileChange[] =>
+    status.changes.filter((change) => change.staged === (side === 'staged'));
+  const changes = onSide(query.side);
+  const selected =
+    query.file === null ? undefined : changes.find((item) => item.path === query.file);
+  let hunks: StagingHunk[] = [];
+  let binary = false;
+  if (selected !== undefined) {
+    const patch = await readRawFilePatch(gitTarget, query.side, selected.path, options);
+    binary = patch.binary;
+    hunks = patch.hunks.map((hunk) => ({
+      id: hunk.id,
+      header: hunk.header,
+      lines: hunk.text.replace(/\n$/, '').split('\n').slice(1),
+      additions: hunk.additions,
+      deletions: hunk.deletions,
+    }));
+  }
+  return {
+    side: query.side,
+    changes,
+    unstagedCount: onSide('unstaged').length,
+    stagedCount: onSide('staged').length,
+    selectedPath: selected?.path ?? null,
+    hunks,
+    binary,
+  };
+}
+
+/** Splits a message into its subject line and the rest, which is the body. */
+export function splitMessage(message: string): { subject: string; body: string } {
+  const [subject = '', ...rest] = message.split('\n');
+  return { subject, body: rest.join('\n').replace(/^\n+/, '') };
+}
+
 /** Reads the window's data for one view. Only the requested view is read, so a window opens fast. */
 export async function loadRepoWindow(
   state: AppState,
@@ -81,6 +142,7 @@ export async function loadRepoWindow(
   const isMine = (email: string): boolean => isMineEmail(state.config.identity, email);
   const jj = repo.jj;
   const vcs: 'git' | 'jj' = jj === null ? 'git' : 'jj';
+  const writeRefusal = writeRefusalReason(repo);
   const gitTarget = { gitDir: repo.gitDir, worktreePath: repo.worktreePath ?? repo.gitDir };
   const workspace = jj?.workspacePath ?? repo.worktreePath ?? repo.gitDir;
   const options = { signal };
@@ -89,11 +151,25 @@ export async function loadRepoWindow(
   const offset = (query.page - 1) * LOG_PAGE_SIZE;
   const logPageOptions = { offset, limit: LOG_PAGE_SIZE, isMine };
 
-  const status = wanted('status')
-    ? await attempt(() =>
-        vcs === 'jj' ? readJjStatus(workspace, options) : readGitStatus(gitTarget, options),
-      )
-    : empty;
+  const status =
+    wanted('status') || wanted('commit')
+      ? await attempt(() =>
+          vcs === 'jj' ? readJjStatus(workspace, options) : readGitStatus(gitTarget, options),
+        )
+      : empty;
+  const staging =
+    wanted('status') && vcs === 'git' && writeRefusal === null
+      ? await attempt(async () => {
+          if (status.data === null) {
+            throw new Error(status.error ?? 'The status could not be read.');
+          }
+          return loadStaging(status.data, gitTarget, query, options);
+        })
+      : null;
+  const composer =
+    wanted('commit') && vcs === 'git' && writeRefusal === null
+      ? await attempt(() => loadComposer(gitTarget, query.mode, status.data, options))
+      : null;
   const log = wanted('log')
     ? await attempt(() =>
         vcs === 'jj'
@@ -119,14 +195,35 @@ export async function loadRepoWindow(
     repo,
     vcs,
     view,
+    writeRefusal,
     status,
+    staging,
     log,
     logPage: query.page,
     diff,
     refs,
     worktrees: wanted('worktrees') ? (figures.worktrees ?? []) : [],
     operations,
+    composer,
   };
+}
+
+/** The composer's starting message: empty for a new commit, HEAD's message for amend and reword. */
+async function loadComposer(
+  gitTarget: { gitDir: string; worktreePath: string },
+  mode: ComposerView['mode'],
+  status: StatusView | null,
+  options: { signal: AbortSignal },
+): Promise<ComposerView> {
+  const stagedFiles = (status?.changes ?? []).filter((change) => change.staged === true).length;
+  if (mode === 'commit') {
+    return { mode, subject: '', body: '', stagedFiles };
+  }
+  const message = await readHeadMessage(gitTarget, options);
+  if (message === null) {
+    throw new Error('There is no commit at HEAD to edit.');
+  }
+  return { mode, ...splitMessage(message), stagedFiles };
 }
 
 async function loadDiff(

@@ -96,6 +96,16 @@ async function repoWrite(
     return jsonResponse(outcome);
   } catch (error) {
     return failureResponse(error, state);
+  } finally {
+    // A write may have changed refs, the index or the working copy, even when it failed part way.
+    // The refresh only queues the figure jobs, so the reply waits for the queueing and not for the reads.
+    try {
+      await state.monitor.refreshRepo(repo.id);
+    } catch (error) {
+      state.warnings.push(
+        `refresh after write failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }
 

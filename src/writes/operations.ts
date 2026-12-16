@@ -6,6 +6,7 @@
  */
 import type { JournalBackup, JournalSnapshot } from '../storage/journal.ts';
 import { type CommandResult, type GitTarget, requireSuccess } from '../vcs/exec.ts';
+import { rawPatchArgs } from '../vcs/git/staging.ts';
 import { buildPatch, parseRawFilePatch, type RawFilePatch, type RawHunk } from '../vcs/hunks.ts';
 import { isGitObjectId } from '../vcs/revision.ts';
 import { type HunkSide, isDestructive, type OperationDescriptor } from './descriptors.ts';
@@ -72,19 +73,7 @@ export async function readFilePatch(
   side: HunkSide,
   path: string,
 ): Promise<RawFilePatch> {
-  const args = [
-    'diff',
-    '--no-color',
-    '--no-ext-diff',
-    '--no-textconv',
-    '--src-prefix=a/',
-    '--dst-prefix=b/',
-  ];
-  if (side === 'staged') {
-    args.push('--cached');
-  }
-  args.push('--', literal(path));
-  const result = requireSuccess(await runner.read(args), 'git diff');
+  const result = requireSuccess(await runner.read(rawPatchArgs(side, path)), 'git diff');
   return parseRawFilePatch(result.stdout);
 }
 
