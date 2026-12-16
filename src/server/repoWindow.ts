@@ -19,7 +19,7 @@ import type {
 } from '../domain/views.ts';
 import { writeRefusalReason } from '../domain/writable.ts';
 import { isMineEmail } from '../ownership/rules.ts';
-import { readHeadMessage, readRawFilePatch } from '../vcs/git/staging.ts';
+import { readHeadMessage, readRawFilePatch, readStagedHunkCount } from '../vcs/git/staging.ts';
 import {
   type GitDiffSource,
   readGitDiffList,
@@ -216,14 +216,15 @@ async function loadComposer(
   options: { signal: AbortSignal },
 ): Promise<ComposerView> {
   const stagedFiles = (status?.changes ?? []).filter((change) => change.staged === true).length;
+  const stagedHunks = await readStagedHunkCount(gitTarget, options);
   if (mode === 'commit') {
-    return { mode, subject: '', body: '', stagedFiles };
+    return { mode, subject: '', body: '', stagedFiles, stagedHunks };
   }
   const message = await readHeadMessage(gitTarget, options);
   if (message === null) {
     throw new Error('There is no commit at HEAD to edit.');
   }
-  return { mode, ...splitMessage(message), stagedFiles };
+  return { mode, ...splitMessage(message), stagedFiles, stagedHunks };
 }
 
 async function loadDiff(

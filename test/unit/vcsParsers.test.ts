@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { requireSuccess } from '../../src/vcs/exec.ts';
 import { parseGitAuthorLog, parseGitStatus } from '../../src/vcs/git/activity.ts';
+import { countPatchHunks } from '../../src/vcs/git/staging.ts';
 import { parseGitWorktreeList } from '../../src/vcs/git/worktrees.ts';
 import { buildAuthorRevset, parseJjAuthorLog } from '../../src/vcs/jj/activity.ts';
 import { parseJjWorkspaceNames } from '../../src/vcs/jj/workspaces.ts';
@@ -138,5 +139,27 @@ describe('requireSuccess', () => {
     expect(() => requireSuccess({ ...base, ok: false, timedOut: true }, 'git log')).toThrow(
       'timed out',
     );
+  });
+});
+
+describe('countPatchHunks', () => {
+  test('counts hunk headers across files and ignores other lines', () => {
+    const patch = [
+      'diff --git a/x b/x',
+      '--- a/x',
+      '+++ b/x',
+      '@@ -1 +1 @@',
+      '-a',
+      '+b',
+      '@@ -30,2 +30,2 @@',
+      '-c',
+      '+d',
+      'diff --git a/y b/y',
+      '@@ -0,0 +1 @@',
+      '+e',
+      '',
+    ].join('\n');
+    expect(countPatchHunks(patch)).toBe(3);
+    expect(countPatchHunks('')).toBe(0);
   });
 });

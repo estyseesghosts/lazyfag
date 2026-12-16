@@ -118,7 +118,7 @@ describe('writable git window', () => {
     const markup = await (await handleRequest(get('/repos/write-repo/commit'), state)).text();
     expect(markup).toContain('id="composer"');
     expect(markup).toContain('data-mode="commit"');
-    expect(markup).toContain('Staged: 1 file');
+    expect(markup).toContain('Staged: 1 file, 1 hunk');
     expect(markup).toContain('Commit staged changes');
   });
 

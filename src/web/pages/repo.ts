@@ -411,6 +411,7 @@ function composerView(model: RepoWindowModel, load: ViewLoad<ComposerView>): Raw
         ? 'Amend last commit'
         : 'Reword last commit';
   const noun = data.stagedFiles === 1 ? 'file' : 'files';
+  const hunkNoun = data.stagedHunks === 1 ? 'hunk' : 'hunks';
   const repoId = model.repo.id;
   return html`<section class="pane is-wide" aria-label="Message">
       <header class="pane-header is-focused">Message</header>
@@ -434,7 +435,7 @@ function composerView(model: RepoWindowModel, load: ViewLoad<ComposerView>): Raw
       <div class="inspector-body">
         <p class="preview-subject" data-preview-subject>${data.subject}</p>
         <p class="preview-body" data-preview-body>${data.body}</p>
-        <p class="evidence">Staged: ${data.stagedFiles} ${noun}</p>
+        <p class="evidence">Staged: ${data.stagedFiles} ${noun}, ${data.stagedHunks} ${hunkNoun}</p>
       </div>
     </aside>`;
 }

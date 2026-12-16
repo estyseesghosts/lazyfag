@@ -176,4 +176,6 @@ export interface ComposerView {
   readonly subject: string;
   readonly body: string;
   readonly stagedFiles: number;
+  /** Hunks staged across all files, shown in the preview beside the message. */
+  readonly stagedHunks: number;
 }

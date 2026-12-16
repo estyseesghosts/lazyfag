@@ -41,6 +41,33 @@ export async function readRawFilePatch(
   return parseRawFilePatch(result.stdout);
 }
 
+/**
+ * Counts the hunks in a patch by their headers. Every hunk header starts with
+ * "@@ -", so the count matches what git prints for the same diff.
+ */
+export function countPatchHunks(patch: string): number {
+  return patch.split('\n').filter((line) => line.startsWith('@@ -')).length;
+}
+
+/**
+ * The number of hunks staged across every file: the diff of the index against
+ * HEAD. Counts headers only, so the patch text is not kept.
+ */
+export async function readStagedHunkCount(
+  target: GitTarget,
+  options: CommandOptions = {},
+): Promise<number> {
+  const result = requireSuccess(
+    await runGitRead(
+      target,
+      ['diff', '--cached', '--no-color', '--no-ext-diff', '--no-textconv', '--unified=0'],
+      options,
+    ),
+    'git diff --cached',
+  );
+  return countPatchHunks(result.stdout);
+}
+
 /** The full message of HEAD with trailing whitespace removed, or null when there is no commit. */
 export async function readHeadMessage(
   target: GitTarget,
