@@ -16,7 +16,8 @@ only renders what the daemon knows.
 | `discovery`  | filesystem scan and grouping         | `domain`, `vcs`, `discovery`                                       |
 | `ownership`  | mine/not-mine verdicts               | `domain`, `vcs`, `discovery`, `storage`, `ownership`               |
 | `monitoring` | background figures and build folders | `domain`, `vcs`, `discovery`, `ownership`, `storage`, `monitoring` |
-| `storage`    | cache files                          | `domain`, `storage`                                                |
+| `storage`    | cache and journal files              | `domain`, `storage`                                                |
+| `writes`     | git write gateway, journal and undo  | `domain`, `vcs`, `storage`, `writes`                               |
 | `github`     | gh CLI integration (planned)         | `domain`, `storage`, `github`                                      |
 | `server`     | HTTP routing, events and state       | any layer, plus `web`                                              |
 | `web`        | pages and assets                     | `domain`, `web`                                                    |
@@ -32,9 +33,11 @@ arrays (never a shell), a read-mode allowlist per VCS with restricted forms
 scrubbed environment with prompts and lazy fetches disabled, timeouts, output
 caps, and a global concurrency limit.
 
-Write mode will be a separate gateway with its own allowlist, journal and
-confirmation rules. Extending the read allowlist with write commands is not
-allowed.
+Writes use a second function in the same module, `runGitWrite`, with its own
+allowlist of git subcommands and a list of forbidden flags such as `--force`.
+Only `src/writes` may call it. The read allowlist is unchanged, and nothing
+outside the write gateway can reach a write subcommand, so the rule that reads
+never change a repository still holds.
 
 ## Discovery
 
@@ -96,7 +99,11 @@ sizing, so nothing is counted twice.
 Freshness:
 
 - Each figure stores a fingerprint and the time it was computed. The fingerprint
-  covers refs, the git index, jj operation heads and the top-level listing.
+  covers refs, the git index, jj operation heads and the top-level listing. The
+  activity fingerprint also covers the loose branch, remote and tag refs. A
+  branch moves by renaming a file inside `refs/heads`, which the top-level
+  listing does not show, so without them a commit left the activity figures
+  stale until the age limit passed.
 - A figure is stale when its fingerprint changed or its age passed the limit:
   60 seconds for activity, 10 minutes for sizes, worktrees and build folders.
 - A stale figure is served at once and recomputed in the background
@@ -139,10 +146,12 @@ from this origin only, and no element carries a `style` attribute.
 ## Repository windows
 
 `/repos/<id>/<view>` renders one repository window. The views are `status`,
-`log`, `diff`, `refs`, `worktrees` and `operations`. A repository with jj
-metadata is read through jj, and any other through git. Operations exist only
-for jj. Every view is read-only: no route accepts a write, and the read
-allowlists in `src/vcs/exec.ts` reject every mutating subcommand.
+`log`, `diff`, `refs`, `worktrees` and `operations`, plus `commit` for git
+repositories. A repository with jj metadata is read through jj, and any other
+through git. Operations exist only for jj. The read views change nothing: the
+read allowlists in `src/vcs/exec.ts` reject every mutating subcommand. The
+write controls live in the `status` and `commit` views, and they appear only
+for a writable git repository. See Writes below.
 
 jj reads pass `--ignore-working-copy`, so working-copy figures show the last
 snapshot. Log pages hold 100 commits. The graph is laid out from the top of
@@ -173,6 +182,52 @@ Keys are defined once, in `src/web/keybindings.ts`. The `?` help panel and
 `docs/keybindings.md` are both generated from that table. `bun run docs:keys`
 regenerates the document, and a test fails when it is stale.
 
+## Writes
+
+Every change to a git repository goes through the gateway in
+`src/writes/gateway.ts`. A request names an operation descriptor, such as
+`stage-hunks` with a path and hunk ids, and the server checks that descriptor
+against the repository's current state before anything runs. The gateway
+refuses bare and colocated repositories and jj repositories, because jj writes
+arrive in M5. Writes to one repository run one at a time, through a lock keyed
+by repository, so a second request waits for the first.
+
+Destructive operations take two requests. Discard of files or hunks, a hard
+reset, a branch delete and a stash drop are the operations the matrix marks
+destructive. The first request returns a preview: the exact argv that will run,
+the revisions it touches, and a token. The token is single use, expires after
+120 seconds, and is bound to the descriptor and the repository state (HEAD, the
+branch and the index tree). If the repository moves in between, the token is
+refused and the preview has to be asked for again. The browser shows the preview
+in a sheet whose default button is Cancel.
+
+Before a command runs, the gateway writes a journal entry marked pending. When
+the command finishes, the same entry is marked succeeded or failed. The journal
+keeps one JSON file per write, written through a temporary file and a rename.
+Its default directory is `~/.local/state/lazyfag/journal`. Pass `--journal-dir`
+or set `journalDir` in the config file to move it. The journal is the record
+of what happened, so an unreadable entry is reported rather than skipped.
+
+Undo is a journaled operation too. `POST /api/repos/<id>/undo` takes the last
+entry that succeeded and applies its inverse from the starting state and any
+backup the entry holds. It refuses when the repository has changed since the
+entry was written, and when the journal cannot restore what was lost. The
+clearest case is a discard that removed untracked files. The journal holds no
+copy of those files, so the undo is refused and the refusal names the reason.
+
+The write routes accept POST only. Each one checks that the Origin names the
+loopback address the server binds, that the body is JSON, and that the
+`X-CSRF-Token` header matches the token rendered into every page's `csrf-token`
+meta element. The write client, `/assets/writes.js`, reads that token and sends
+it with each request. After a write the route queues fresh figures for that
+repository and then replies, so the dashboard follows the write without a
+reload.
+
+Measured on a 5,000-file, 2,000-commit git repository, through HTTP on
+localhost, with one run each of five. A commit took a median of 40 ms (runs of
+37 to 43 ms). Staging one hunk took a median of 25 ms, with runs of 12 to 47 ms.
+The two slowest stage runs came first, while the process was still warming up.
+
 ## Cache
 
 Ownership scans and monitoring figures are cached under `~/.cache/lazyfag`. A
@@ -180,8 +235,10 @@ file is named by the SHA-256 of its key, and stores the key again, so keys
 cannot collide and a mismatched entry is ignored. A fingerprint (refs, jj
 operation heads, working-copy checkout mtime) decides whether an entry is still
 valid. The cache is an optimization: a miss, an unreadable entry or corrupt JSON
-is recomputed, never trusted. `src/storage/cache.ts` is the only module that
-writes files outside repositories.
+is recomputed, never trusted. The journal lives beside it in its own directory
+and is not an optimization, so it is never silently skipped. `src/storage` is
+the only directory that writes files outside repositories, and it holds the
+cache and the journal.
 
 ## Testing
 
@@ -190,21 +247,29 @@ authors and a matching remote, a non-colocated jj repo, a colocated one, nested
 repos, a linked worktree, a bare repo, and a plain directory.
 `test/fixtures/monitoring.ts` builds a build-folder tree with known byte totals,
 a nested build folder, and symbolic links that point back into the tree.
+`test/fixtures/writes.ts` builds a git repository with a file long enough for
+two hunks, and captures everything a write can change so a test can compare
+the state before and after.
 
 Integration tests run discovery and ownership against those fixtures, and the
 monitor's cold, warm, stale and removal paths against the same repositories. The
-invariant tests parse `src/` with the TypeScript compiler API and fail on
-forbidden imports or APIs; a self-test plants violations to prove the checker
-catches them. The server tests exercise the request handler directly, including
-Host, origin and method rejection, the event stream and its client limit.
+write safety suite in `test/safety` runs the operations and refusals
+against those repositories and checks the state on disk. The invariant tests
+parse `src/` with the TypeScript compiler API and fail on forbidden imports or
+APIs; a self-test plants violations to prove the checker catches them. The
+server tests exercise the request handler directly, including Host, origin and
+method rejection, the event stream and its client limit.
 
 Headless browser tests (`bun run e2e`) open the dashboard, a repository
 window and the help panel in both colour schemes, using Playwright's cached
-Chromium. They run outside `verify`, because they need that browser binary.
+Chromium. They also run the write flows in a git repository: stage a hunk,
+commit, amend, discard behind a sheet, hard reset behind a sheet, and undo. Each
+flow reads the repository with git afterwards, so the test checks the disk and
+not the page. They run outside `verify`, because they need that browser binary.
 
 ## Planned next
 
-The write gateway: operation descriptors validated server-side, a per-repo
-mutex, a journal written before execution, dry-run previews, and undo through
-jj's operation log or a recorded git HEAD. Then local operations, remotes and
-push, and the commit-message and release-notes composers.
+Not built yet: the inspector, with its reset entry point, branch and stash
+controls, remotes and push, and jj writes, which arrive in M5. The gateway
+already names branch and stash operations, so those controls need only a UI and
+their tests.
