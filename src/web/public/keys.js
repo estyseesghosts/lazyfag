@@ -107,7 +107,9 @@
       field.focus();
       return true;
     }
-    const row = document.activeElement?.closest?.('[data-ref-row]') ?? null;
+    // Only the row itself takes these keys. A focused button in the row keeps its own Enter and Space.
+    const active = document.activeElement;
+    const row = active?.matches?.('[data-ref-row]') ? active : null;
     if (!row) {
       return false;
     }

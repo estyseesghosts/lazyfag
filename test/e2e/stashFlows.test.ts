@@ -145,6 +145,30 @@ describe('stash flows', () => {
   );
 
   test(
+    'Enter on a focused Drop button opens the drop sheet and applies nothing',
+    async () => {
+      const repo = await freshRepository();
+      await changeTracked(repo, 'must stay stashed\n');
+      await git(repo, ['stash', 'push', '--message', 'keep me']);
+      const { page, close } = await openPage(`/repos/${REPO_ID}/refs`);
+      try {
+        await stashRowFor(page, 0).locator('button[data-write="stash-drop"]').focus();
+        await page.keyboard.press('Enter');
+        await page.waitForSelector('dialog.sheet-dialog[open]');
+        await page.locator('dialog.sheet-dialog[open] button[value="cancel"]').click();
+        await page.waitForSelector('dialog.sheet-dialog', { state: 'detached' });
+        expect(await stashList(repo)).toHaveLength(1);
+        expect((await git(repo, ['status', '--porcelain', '--untracked-files=no'])).trim()).toBe(
+          '',
+        );
+      } finally {
+        await close();
+      }
+    },
+    TEST_TIMEOUT,
+  );
+
+  test(
     'refusal: stashing a clean tree is refused and no entry is written',
     async () => {
       const repo = await freshRepository();
