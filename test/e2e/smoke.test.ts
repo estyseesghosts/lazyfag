@@ -241,6 +241,30 @@ describe('browser', () => {
       );
 
       test(
+        'the log inspector is 280px wide, on the inspector surface, beside the commits',
+        async () => {
+          const { context, page, errors } = await open(scheme, '/repos/alpha-git/log');
+          try {
+            await page.waitForSelector('aside.inspector', { state: 'visible' });
+            const facts = await page.locator('aside.inspector').evaluate((element) => ({
+              width: element.getBoundingClientRect().width,
+              background: getComputedStyle(element).backgroundColor,
+              inspectorTop: element.getBoundingClientRect().top,
+              tableTop:
+                document.querySelector('table.log-table')?.getBoundingClientRect().top ?? -1,
+            }));
+            expect(facts.width).toBe(280);
+            expect(facts.background).toBe(EXPECTED[scheme].content);
+            expect(Math.abs(facts.inspectorTop - facts.tableTop)).toBeLessThan(80);
+            expect(errors).toEqual([]);
+          } finally {
+            await context.close();
+          }
+        },
+        SHORT_TIMEOUT,
+      );
+
+      test(
         'the help panel opens with ?, traps focus, and closes with Escape',
         async () => {
           const { context, page, errors } = await open(scheme, '/repos/alpha-git/status');
@@ -318,7 +342,7 @@ describe('browser', () => {
       try {
         await page.keyboard.press('j');
         const focusedTag = await page.evaluate(() => document.activeElement?.tagName ?? '');
-        expect(focusedTag).toBe('TR');
+        expect(focusedTag).toBe('A');
         await page.keyboard.press(']');
         await waitForCurrentView(page, 'Diff');
         await page.keyboard.press('[');

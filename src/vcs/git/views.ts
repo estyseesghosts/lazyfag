@@ -5,6 +5,7 @@
  */
 import { layoutGraph } from '../../domain/graph.ts';
 import type {
+  CommitDetail,
   DiffFile,
   DiffListEntry,
   FileChange,
@@ -362,5 +363,55 @@ export async function readGitFilePatch(
     ...file,
     state: file.state === 'modified' ? entry.state : file.state,
     truncated: file.truncated || result.truncated,
+  };
+}
+
+/** Files and line counts summed from `git diff-tree --numstat` output. Binary files count as files with no lines. */
+export function parseGitNumstat(text: string): {
+  files: number;
+  additions: number;
+  deletions: number;
+} {
+  let files = 0;
+  let additions = 0;
+  let deletions = 0;
+  for (const line of text.split('\n')) {
+    const fields = line.split('\t');
+    if (line === '' || fields.length < 3) {
+      continue;
+    }
+    const [added = '', removed = ''] = fields;
+    files += 1;
+    additions += Number(added) || 0;
+    deletions += Number(removed) || 0;
+  }
+  return { files, additions, deletions };
+}
+
+/** Reads one commit's full message and its size. The commit id must already be validated. */
+export async function readGitCommitDetail(
+  target: GitTarget,
+  id: string,
+  options: CommandOptions = {},
+): Promise<CommitDetail> {
+  const message = requireSuccess(
+    await runGitRead(target, ['show', '-s', '--format=%P%x1f%B', id], options),
+    'git show',
+  );
+  const [parentText = '', ...messageParts] = message.stdout.split('\x1f');
+  const stat = requireSuccess(
+    await runGitRead(
+      target,
+      ['diff-tree', '--no-commit-id', '--numstat', '-r', '--root', id],
+      options,
+    ),
+    'git diff-tree',
+  );
+  return {
+    id,
+    changeId: null,
+    parents: parentText.split(' ').filter((parent) => parent !== ''),
+    message: messageParts.join('\x1f').replace(/\s+$/, ''),
+    ...parseGitNumstat(stat.stdout),
   };
 }

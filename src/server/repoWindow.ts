@@ -22,6 +22,7 @@ import { isMineEmail } from '../ownership/rules.ts';
 import { readHeadMessage, readRawFilePatch, readStagedHunkCount } from '../vcs/git/staging.ts';
 import {
   type GitDiffSource,
+  readGitCommitDetail,
   readGitDiffList,
   readGitFilePatch,
   readGitLog,
@@ -29,6 +30,7 @@ import {
   readGitStatus,
 } from '../vcs/git/views.ts';
 import {
+  readJjCommitDetail,
   readJjDiffList,
   readJjEvolog,
   readJjFilePatch,
@@ -58,6 +60,8 @@ export interface RepoWindowQuery {
   readonly side: StagingSide;
   /** The composer mode: a new commit, or amend or reword of HEAD. */
   readonly mode: ComposerView['mode'];
+  /** The commit the log inspector shows. Null when the request names none. */
+  readonly selected: string | null;
 }
 
 /** Parses the window's query string. Values that do not look like ids or paths are dropped. */
@@ -67,7 +71,9 @@ export function parseRepoWindowQuery(url: URL): RepoWindowQuery {
   const file = url.searchParams.get('file');
   const side = url.searchParams.get('side');
   const mode = url.searchParams.get('mode');
+  const commit = url.searchParams.get('commit');
   return {
+    selected: commit !== null && (isGitObjectId(commit) || isJjCommitId(commit)) ? commit : null,
     page: Number.isInteger(page) && page >= 1 && page <= 100000 ? page : 1,
     revision: revision !== null && isRevisionText(revision) ? revision : null,
     file:
@@ -177,6 +183,16 @@ export async function loadRepoWindow(
           : readGitLog(gitTarget, logPageOptions, options),
       )
     : empty;
+  // The inspector shows the requested commit, or the first one on the page, so a window never opens empty.
+  const selected = wanted('log') ? (query.selected ?? log.data?.entries[0]?.id ?? null) : null;
+  const commit =
+    selected === null
+      ? null
+      : await attempt(() =>
+          vcs === 'jj'
+            ? readJjCommitDetail(workspace, selected, options)
+            : readGitCommitDetail(gitTarget, selected, options),
+        );
   const refs = wanted('refs')
     ? await attempt(() =>
         vcs === 'jj' ? readJjRefs(workspace, options) : readGitRefs(gitTarget, options),
@@ -200,6 +216,8 @@ export async function loadRepoWindow(
     staging,
     log,
     logPage: query.page,
+    selected,
+    commit,
     diff,
     refs,
     worktrees: wanted('worktrees') ? (figures.worktrees ?? []) : [],

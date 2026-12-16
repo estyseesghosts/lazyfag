@@ -2,6 +2,7 @@
 import type { WorktreeInfo } from './monitoring.ts';
 import type { Repo } from './repo.ts';
 import type {
+  CommitDetail,
   ComposerView,
   DiffFile,
   DiffListEntry,
@@ -57,6 +58,9 @@ export interface RepoWindowModel {
   readonly staging: ViewLoad<StagingView> | null;
   readonly log: ViewLoad<LogPage>;
   readonly logPage: number;
+  /** The commit the log inspector shows: the requested one, or the first on the page. Null outside the log view. */
+  readonly selected: string | null;
+  readonly commit: ViewLoad<CommitDetail> | null;
   readonly diff: ViewLoad<DiffView>;
   readonly refs: ViewLoad<RefEntry[]>;
   readonly worktrees: readonly WorktreeInfo[];

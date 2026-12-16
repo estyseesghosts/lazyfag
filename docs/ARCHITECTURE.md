@@ -269,7 +269,7 @@ not the page. They run outside `verify`, because they need that browser binary.
 
 ## Planned next
 
-Not built yet: the inspector, with its reset entry point, branch and stash
+Not built yet: the reset entry point in the log inspector, branch and stash
 controls, remotes and push, and jj writes, which arrive in M5. The gateway
 already names branch and stash operations, so those controls need only a UI and
 their tests.

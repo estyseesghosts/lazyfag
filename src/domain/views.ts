@@ -72,6 +72,20 @@ export interface LogEntry {
   readonly graph: GraphRow;
 }
 
+/** One commit's message and size, shown in the log inspector. */
+export interface CommitDetail {
+  readonly id: string;
+  /** Stable change id for jj; null for git, which has none. */
+  readonly changeId: string | null;
+  /** Parent commit ids, first parent first. Empty for a root commit. */
+  readonly parents: readonly string[];
+  /** The full message, subject first, without trailing whitespace. */
+  readonly message: string;
+  readonly files: number;
+  readonly additions: number;
+  readonly deletions: number;
+}
+
 /** One page of the log, newest first. */
 export interface LogPage {
   readonly entries: readonly LogEntry[];

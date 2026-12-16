@@ -126,18 +126,59 @@ function statusView(load: ViewLoad<StatusView>): RawHtml {
   `;
 }
 
-function logEntryRow(entry: LogEntry, nowMs: number): RawHtml {
+function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): RawHtml {
   const flags = [entry.mine ? 'mine' : '', entry.unpushed ? 'not pushed' : ''].filter(
     (item) => item !== '',
   );
-  return html`<tr data-list-item tabindex="0">
+  const selected = entry.id === model.selected;
+  const href = repoViewHref(
+    model.repo.id,
+    'log',
+    `?page=${model.logPage}&commit=${encodeURIComponent(entry.id)}`,
+  );
+  return html`<tr class="${selected ? 'is-selected' : ''}">
     <td class="graph-cell">${graphSvg(entry.graph)}</td>
-    <td class="subject">${entry.subject}${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
+    <td class="subject"><a data-list-item href="${href}"${selected ? raw(' aria-current="true"') : ''}>${entry.subject}</a>${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
     <td>${entry.authorName}</td>
     <td class="mono">${entry.changeId ?? entry.shortId}</td>
     <td>${formatAge(entry.timeUnix, nowMs)}</td>
     <td class="muted">${flags.join(' · ')}</td>
   </tr>`;
+}
+
+/** The inspector beside the log: the selected commit's message, its size and its parent. */
+function commitInspector(model: RepoWindowModel): RawHtml {
+  const load = model.commit;
+  if (load === null) {
+    return html``;
+  }
+  if (load.data === null) {
+    return html`<aside class="inspector" aria-label="Commit"><header class="pane-header">Commit</header><div class="inspector-body">${errorBlock(load)}</div></aside>`;
+  }
+  const detail = load.data;
+  const [subject = '', ...rest] = detail.message.split('\n');
+  const body = rest.join('\n').replace(/^\n+/, '');
+  const title =
+    model.vcs === 'jj' ? `Change ${detail.changeId ?? ''}` : `Commit ${detail.id.slice(0, 7)}`;
+  // Unpushed is known only for commits on the page, so the inspector omits the flag otherwise.
+  const listed = model.log.data?.entries.find((entry) => entry.id === detail.id);
+  const parent = detail.parents[0];
+  const noun = detail.files === 1 ? 'file' : 'files';
+  const facts = [
+    `${detail.files} ${noun}, +${detail.additions} -${detail.deletions}.`,
+    parent === undefined ? '' : `Parent ${parent.slice(0, 7)}.`,
+    listed?.unpushed === true ? 'Not pushed.' : '',
+  ]
+    .filter((item) => item !== '')
+    .join(' ');
+  return html`<aside class="inspector" aria-label="Commit">
+    <header class="pane-header">${title}</header>
+    <div class="inspector-body">
+      <strong>${subject}</strong>
+      ${body === '' ? '' : html`<p class="preview-body">${body}</p>`}
+      <p class="evidence">${facts}</p>
+    </div>
+  </aside>`;
 }
 
 function logView(model: RepoWindowModel, nowMs: number): RawHtml {
@@ -153,17 +194,18 @@ function logView(model: RepoWindowModel, nowMs: number): RawHtml {
   const older = page.hasMore
     ? repoViewHref(model.repo.id, 'log', `?page=${model.logPage + 1}`)
     : null;
-  return html`
+  return html`<section class="pane is-wide" aria-label="Commits"><div class="pane-body">
     <table class="table log-table">
       <thead><tr><th scope="col">Graph</th><th scope="col">Subject</th><th scope="col">Author</th><th scope="col">${model.vcs === 'jj' ? 'Change' : 'Commit'}</th><th scope="col">Age</th><th scope="col">Flags</th></tr></thead>
-      <tbody>${page.entries.map((entry) => logEntryRow(entry, nowMs))}</tbody>
+      <tbody>${page.entries.map((entry) => logEntryRow(entry, nowMs, model))}</tbody>
     </table>
     <nav class="pager" aria-label="Log pages">
       ${newer === null ? '' : html`<a data-action="log.newerPage" href="${newer}">Newer</a>`}
       <span class="muted">Page ${model.logPage}</span>
       ${older === null ? '' : html`<a data-action="log.olderPage" href="${older}">Older</a>`}
     </nav>
-  `;
+  </div></section>
+  ${commitInspector(model)}`;
 }
 
 function diffLine(line: DiffLine): RawHtml {
@@ -482,7 +524,7 @@ export function renderRepoWindow(
   const writable = model.writeRefusal === null && model.vcs === 'git';
   const repoViews = REPOSITORY_VIEWS.map((view) => sourceLink(model, view));
   const writeViews = writable ? [sourceLink(model, 'commit')] : [];
-  const splitPane = model.composer !== null || model.staging !== null;
+  const splitPane = model.composer !== null || model.staging !== null || model.commit !== null;
   const stagingData = model.staging?.data ?? null;
   const footerState =
     stagingData === null

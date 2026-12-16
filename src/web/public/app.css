@@ -768,6 +768,7 @@ body {
 .inspector {
   background: var(--inspector);
   border-left: 1px solid var(--structure);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   flex: 0 0 280px;

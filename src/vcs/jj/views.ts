@@ -6,6 +6,7 @@
  */
 import { layoutGraph } from '../../domain/graph.ts';
 import type {
+  CommitDetail,
   DiffFile,
   DiffListEntry,
   EvologEntry,
@@ -422,5 +423,49 @@ export async function readJjFilePatch(
     ...file,
     state: file.state === 'modified' ? entry.state : file.state,
     truncated: file.truncated || result.truncated,
+  };
+}
+
+/** Reads one jj commit's change id, full message and size. The revision must already be validated. */
+export async function readJjCommitDetail(
+  workspacePath: string,
+  revision: string,
+  options: CommandOptions = {},
+): Promise<CommitDetail> {
+  const info = requireSuccess(
+    await runJjRead(
+      workspacePath,
+      [
+        'log',
+        '-r',
+        requireRevision(revision),
+        '--no-graph',
+        '-n',
+        '1',
+        '-T',
+        'parents.map(|p| p.commit_id()).join(" ") ++ "\\x1f" ++ change_id.short() ++ "\\x1f" ++ commit_id ++ "\\x1f" ++ description',
+      ],
+      options,
+    ),
+    'jj log',
+  );
+  const [parentText = '', changeId = '', id = '', ...messageParts] = info.stdout.split('\x1f');
+  const diff = requireSuccess(
+    await runJjRead(
+      workspacePath,
+      ['diff', '--git', '--color=never', '-r', requireRevision(revision)],
+      { ...options, maxOutputBytes: 16 * 1024 * 1024 },
+    ),
+    'jj diff --git',
+  );
+  const files = parsePatch(diff.stdout, { maxLines: Number.MAX_SAFE_INTEGER });
+  return {
+    id,
+    changeId,
+    parents: parentText.split(' ').filter((parent) => parent !== '' && !ROOT_COMMIT.test(parent)),
+    message: messageParts.join('\x1f').replace(/\s+$/, ''),
+    files: files.length,
+    additions: files.reduce((sum, file) => sum + file.additions, 0),
+    deletions: files.reduce((sum, file) => sum + file.deletions, 0),
   };
 }
