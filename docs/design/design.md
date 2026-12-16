@@ -329,3 +329,27 @@ the log inspector (section 4.4), which is shown for jj repositories only.
 - Versions whose successor changes no file content show "No changed files."
   This is correct, because jj records snapshot and description-only versions
   in the evolog.
+
+### Branches, stashes and reset
+
+The branch, stash and reset controls use patterns the design already has,
+and each placement needs the owner's confirmation, like the two above. The
+Stashes section sits between Branches and Remotes in the source list. It is
+read only, as Branches is. Branch work happens in the Refs view (section 4.6).
+A field there names a new branch at HEAD, and each local branch row has
+Switch and Delete. Stash entries sit below the branches in the same view,
+each with Apply, Pop and Drop. Stash push is a Stash button in the status
+toolbar, after Unstage all. The log inspector (section 4.4) gives the selected
+commit Reset soft, Reset mixed and Reset hard. Soft and mixed run at once, and
+their notice offers Undo, as other reversible writes do. Hard asks first
+behind the destructive sheet. The backend marks only hard as destructive, so
+section 4.4, which calls reset to here destructive, needs the owner's choice.
+
+Keys follow lazygit where it has a counterpart. `n` names a new branch, Return
+or Space switches to a branch or applies a stash, `d` deletes or drops, and
+`g` pops a stash. `s` stashes from the status view. `g` in the log moves focus
+to the reset buttons. Delete takes `d`, not `D`, because lazygit uses `d` to
+remove and `D` for its reset menu. A switch that git refuses, such as one
+that would overwrite local edits, leaves the tree and HEAD alone. The notice
+then shows a generic failure, because the server does not pass git's own
+reason through yet.
