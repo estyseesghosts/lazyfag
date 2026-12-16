@@ -194,13 +194,13 @@ Why. The op log is jj's undo surface. HIG p.241 covers confirmation for changes 
 
 ### 4.8 Write confirmations (sheets)
 
-Rule. Every write that changes state gets one of two confirmation forms. A write scoped to one repository window is a sheet, attached below the frame band and centred. A write that affects several windows would be an application-modal alert. lazyfag has one window per repository, so every write is a sheet (HIG p.236 and 237).
+Rule. Only destructive or history-rewriting writes get a confirmation sheet. These are reset (all three modes), discard of files or hunks, branch and bookmark delete, abandon, rebase, stash drop, op restore, workspace forget, and similar operations that remove or rewrite existing work. Everyday writes run immediately and show a notice with an Undo link. These are stage and unstage, commit, describe, new, stash push, and bookmark create and set (owner decision, 2026-12-15). A sheet is attached below the frame band and centred, as HIG p.236 and 237 describe, because lazyfag has one window per repository.
 
 Structure of a sheet. A bold message, written as a complete sentence (HIG p.238, "often presented as a question"), then informative text that states the consequence and any way out (HIG p.238). Below that, two labelled blocks. "Command to run" shows the exact command, and "Affected" lists the revisions or refs it touches. Then the buttons. Cancel is tertiary on the left. The action button on the right names the action (HIG p.241, spec 12.2), for example "Delete branch", never "OK".
 
 Destructive sheets. The sheet outline takes the Failed colour with the destructive glow on Dark (spec 12.2), and the action button takes the Destructive confirmation style: Failed fill, black 700 label (spec 8.1). Cancel is the default button. Return cancels. This follows HIG A11Y-25, which says a dangerous action should not be the default.
 
-Non-destructive writes. A push that is not forced, a commit, or a fetch use the primary action, because they are not destructive (spec 8.1).
+Non-destructive writes. Everyday writes take no sheet. They run at once and report through the notice with its Undo link. A commit, a describe or a stage is one of these. Where a write is outward-facing, such as a push, section 4.9 governs it, and it is not covered by this rule.
 
 Keyboard. Focus moves into the sheet when it opens (A11Y-12) and returns to the invoking control on close (HIG sheet spec). Return activates the default button, which is Cancel on a destructive sheet and the primary otherwise (A11Y-23). Esc cancels (A11Y-24). Tab cycles the buttons and the command block. The command block is selectable text (A11Y-30), so a user can copy the command.
 
@@ -363,3 +363,7 @@ remove and `D` for its reset menu. A switch that git refuses, such as one
 that would overwrite local edits, leaves the tree and HEAD alone. The notice
 then shows a generic failure, because the server does not pass git's own
 reason through yet.
+
+### Confirmation sheets only for destructive writes (owner decision, 2026-12-15)
+
+The owner decided that a sheet is shown only for a destructive or history-rewriting write. Section 4.8 states the rule. Reset in all three modes, discard, branch and bookmark delete, abandon, rebase, stash drop, op restore and workspace forget get a sheet. Stage, unstage, commit, describe, new, stash push and bookmark create or set run at once and show a notice with Undo. This replaces the earlier reading that every write is a sheet. The jj placements in the log inspector and the Refs and worktrees views follow this rule.
