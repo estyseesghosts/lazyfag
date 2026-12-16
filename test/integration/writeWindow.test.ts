@@ -206,6 +206,6 @@ describe('repositories that take no git writes', () => {
   test('the commit view of a jj repository names why it has no composer', async () => {
     const markup = await (await handleRequest(get('/repos/beta-jj/commit'), state)).text();
     expect(markup).not.toContain('id="composer"');
-    expect(markup).toContain('arrive in M5');
+    expect(markup).toContain('use the jj operations');
   });
 });

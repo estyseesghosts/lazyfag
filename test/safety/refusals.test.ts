@@ -58,7 +58,7 @@ describe('repositories that take no git writes', () => {
     await expectRefusal(
       gateway.execute(jj, { kind: 'stage-all' }, undefined),
       RefusedOperation,
-      'Writes to jj repositories arrive in M5',
+      'Git writes are not offered; use the jj operations',
     );
   });
 
