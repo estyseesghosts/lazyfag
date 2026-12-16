@@ -28,6 +28,7 @@ import {
   jjRunnerFor,
   newConflicts,
   previewJjOperation,
+  rebaseRewrittenChanges,
   snapshot,
 } from './jjOperations.ts';
 import {
@@ -244,11 +245,13 @@ export class WriteGateway {
         const fingerprint = fingerprintJj(repo.id, descriptor, current);
         if (confirmation === undefined) {
           const issued = this.tokens.issue(fingerprint);
+          const rewritten =
+            descriptor.kind === 'jj-rebase' ? await rebaseRewrittenChanges(runner, descriptor) : [];
           return {
             status: 'confirm',
             token: issued.token,
             expiresAt: issued.expiresAt,
-            preview: previewJjOperation(descriptor),
+            preview: previewJjOperation(descriptor, rewritten),
           };
         }
         if (!this.tokens.consume(confirmation, fingerprint)) {

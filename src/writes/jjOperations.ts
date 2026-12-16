@@ -183,15 +183,71 @@ export async function applyJjOperation(
   }
 }
 
-/** Reads what the operation would change, without changing anything. */
-export function previewJjOperation(descriptor: JjOperationDescriptor): OperationPreview {
+/**
+ * The revset of every change a rebase rewrites: the changes it moves, the descendants jj reparents, and
+ * the change an `-A` or `-B` destination sits beside. A rebase with `-r` or `-s` rewrites every
+ * descendant of the moved change, because each one gets a new parent. The safety suite checks this set
+ * against the commit ids that actually change.
+ */
+export function rebaseRewriteRevset(
+  descriptor: Extract<JjOperationDescriptor, { kind: 'jj-rebase' }>,
+): string {
+  const destinations = [
+    descriptor.onto,
+    descriptor.after,
+    descriptor.before === null ? null : `parents(${descriptor.before})`,
+  ].filter((item): item is string => item !== null);
+  const moved =
+    descriptor.mode === 'branch'
+      ? `descendants(roots((::${descriptor.revision}) ~ ::(${destinations.join(' | ')})))`
+      : `descendants(${descriptor.revision})`;
+  const extra = [
+    ...(descriptor.after === null ? [] : [`children(${descriptor.after})`]),
+    ...(descriptor.before === null ? [] : [descriptor.before]),
+  ];
+  return [moved, ...extra].join(' | ');
+}
+
+/** The changes a rebase rewrites, one line each, as jj lists them. A read: nothing changes. */
+export async function rebaseRewrittenChanges(
+  runner: JjRunner,
+  descriptor: Extract<JjOperationDescriptor, { kind: 'jj-rebase' }>,
+): Promise<string[]> {
+  const result = await runner.read([
+    'log',
+    '-r',
+    rebaseRewriteRevset(descriptor),
+    '--no-graph',
+    '-n',
+    '200',
+    '-T',
+    'change_id.short() ++ " " ++ description.first_line() ++ "\\n"',
+  ]);
+  if (!result.ok) {
+    return [];
+  }
+  return result.stdout
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== '');
+}
+
+/**
+ * Reads what the operation would change, without changing anything. A rebase lists the changes it
+ * rewrites, which the caller reads with rebaseRewrittenChanges; other operations list what their
+ * descriptor names.
+ */
+export function previewJjOperation(
+  descriptor: JjOperationDescriptor,
+  rewritten: readonly string[] = [],
+): OperationPreview {
   const destructive = isJjDestructive(descriptor);
   const commands = jjCommandsFor(descriptor).map((args) => ['jj', ...args].join(' '));
   return {
     title: previewTitle(descriptor),
     destructive,
     commands,
-    affected: affectedLines(descriptor),
+    affected: descriptor.kind === 'jj-rebase' ? rewritten : affectedLines(descriptor),
     reversibility:
       'Undo returns the repository to the operation before this one, if nothing has changed since.',
   };
@@ -245,10 +301,6 @@ function affectedLines(descriptor: JjOperationDescriptor): readonly string[] {
       return descriptor.paths;
     case 'jj-squash':
       return descriptor.paths ?? [`${descriptor.from} into ${descriptor.into}`];
-    case 'jj-rebase':
-      return [
-        `${descriptor.revision} with its ${descriptor.mode === 'revision' ? 'own children' : 'descendants'}`,
-      ];
     default:
       return [];
   }

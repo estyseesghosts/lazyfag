@@ -228,11 +228,12 @@ export function parseJjDescriptor(input: unknown): JjOperationDescriptor {
         message: validateMessage(body.message, false),
       };
     case 'jj-new':
+      // An empty message is valid for new: the log's New action starts an undescribed change, as jj does.
       return {
         kind,
         expectedOp,
         revision: validateRevision(body.revision),
-        message: validateMessage(body.message, false),
+        message: validateMessage(body.message, true),
       };
     case 'jj-commit':
       return {

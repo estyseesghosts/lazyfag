@@ -218,6 +218,25 @@ const CASES: readonly Case[] = [
     kind: 'jj-new',
   },
   {
+    name: 'new with an empty message starts an undescribed change on top of a revision',
+    body: (_env, ids) => ({ kind: 'jj-new', revision: ids.second, message: '' }),
+    allowed: (ids) => ({ changes: [ids.at], bookmarks: [], files: ['c.txt'] }),
+    verify: async (env, ids) => {
+      // The second change now has two children: the third change and the new empty one.
+      const children = await jjRun(env.path, [
+        'log',
+        '-r',
+        `children(${ids.second})`,
+        '--no-graph',
+        '--ignore-working-copy',
+        '-T',
+        'change_id.short() ++ "\\n"',
+      ]);
+      expect(children.split('\n').filter((item) => item !== '').length).toBe(2);
+    },
+    kind: 'jj-new',
+  },
+  {
     name: 'commit describes the working copy and opens an empty change above it',
     setup: (env) => writeFile(env, 'd.txt', 'd\n'),
     body: () => ({ kind: 'jj-commit', message: 'fourth change', paths: null }),
@@ -521,6 +540,139 @@ describe('jj write operations: only the expected state changes', () => {
         expect(outcome.newConflicts).toEqual([]);
 
         await testCase.verify(env, ids, outcome);
+      });
+    }
+  }
+});
+
+/** Commit id of every change, keyed by change id, so a rewrite shows as a changed commit id. */
+async function commitIdsByChange(path: string): Promise<Map<string, string>> {
+  const text = await jjRun(path, [
+    'log',
+    '-r',
+    'all()',
+    '--no-graph',
+    '--ignore-working-copy',
+    '-T',
+    'change_id.short() ++ " " ++ commit_id.short() ++ "\\n"',
+  ]);
+  const ids = new Map<string, string>();
+  for (const line of text.split('\n').filter((item) => item !== '')) {
+    const [change = '', commit = ''] = line.split(' ');
+    ids.set(change, commit);
+  }
+  return ids;
+}
+
+interface RebaseCase {
+  readonly name: string;
+  readonly body: (ids: Ids, side: string) => Record<string, unknown>;
+}
+
+/**
+ * The rebase preview must list exactly the changes whose commit ids change. Each case previews a rebase,
+ * runs it, and compares the previewed change ids with the ones jj rewrote. The "side" change is a sibling
+ * of the first change, so each rebase has a destination that really moves something.
+ */
+const REBASE_CASES: readonly RebaseCase[] = [
+  {
+    name: 'revision moves one change and reparents its descendants',
+    body: (ids, side) => ({
+      kind: 'jj-rebase',
+      mode: 'revision',
+      revision: ids.third,
+      onto: side,
+      after: null,
+      before: null,
+    }),
+  },
+  {
+    name: 'source moves a change with all its descendants',
+    body: (ids, side) => ({
+      kind: 'jj-rebase',
+      mode: 'source',
+      revision: ids.second,
+      onto: side,
+      after: null,
+      before: null,
+    }),
+  },
+  {
+    name: 'branch moves the branch of a change onto the destination',
+    body: (ids, side) => ({
+      kind: 'jj-rebase',
+      mode: 'branch',
+      revision: ids.third,
+      onto: side,
+      after: null,
+      before: null,
+    }),
+  },
+  {
+    name: 'after inserts a change and reparents the children of the destination',
+    body: (ids) => ({
+      kind: 'jj-rebase',
+      mode: 'revision',
+      revision: ids.third,
+      onto: null,
+      after: ids.first,
+      before: null,
+    }),
+  },
+  {
+    name: 'before inserts a change and rewrites the change it sits in front of',
+    body: (ids) => ({
+      kind: 'jj-rebase',
+      mode: 'revision',
+      revision: ids.third,
+      onto: null,
+      after: null,
+      before: ids.second,
+    }),
+  },
+];
+
+describe('jj rebase preview lists exactly the changes jj rewrites', () => {
+  let envs: Env[] = [];
+
+  beforeEach(() => {
+    envs = [];
+  });
+
+  afterEach(async () => {
+    for (const env of envs) {
+      await rm(env.root, { recursive: true, force: true });
+    }
+  });
+
+  for (const name of REPOS) {
+    for (const rebaseCase of REBASE_CASES) {
+      test(`${name}: ${rebaseCase.name}`, async () => {
+        const env = await makeEnv(name);
+        envs.push(env);
+        const ids = await resolveIds(env.path);
+        await jjRun(env.path, ['new', '--no-edit', ids.first, '-m', 'side']);
+        const side = await changeOf(env.path, 'description(substring:"side")');
+        const body = rebaseCase.body(ids, side);
+        const descriptor = parseJjDescriptor({
+          ...body,
+          expectedOp: await currentOperation(env.path),
+        });
+        const confirm = await env.gateway.executeJj(env.repo, descriptor, undefined);
+        expect(confirm.status).toBe('confirm');
+        if (confirm.status !== 'confirm') {
+          return;
+        }
+        const previewed = confirm.preview.affected.map((line) => line.split(' ')[0] ?? '').sort();
+        const before = await commitIdsByChange(env.path);
+        const outcome = await env.gateway.executeJj(env.repo, descriptor, confirm.token);
+        expect(outcome.status).toBe('done');
+        const after = await commitIdsByChange(env.path);
+        const rewritten = [...before.keys()]
+          .filter((change) => before.get(change) !== after.get(change))
+          .sort();
+        expect(rewritten.length).toBeGreaterThan(0);
+        expect(previewed).toEqual(rewritten);
       });
     }
   }
