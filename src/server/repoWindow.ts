@@ -34,6 +34,8 @@ import {
   readJjDiffList,
   readJjEvolog,
   readJjFilePatch,
+  readJjInterdiffFilePatch,
+  readJjInterdiffList,
   readJjLog,
   readJjOperations,
   readJjRefs,
@@ -51,6 +53,9 @@ const DIFF_LIST_LIMIT = 2000;
 /** Operations shown in the operation log. */
 const OPERATION_LIMIT = 200;
 
+/** Versions of one jj change read for the inspector's Evolution list. */
+const EVOLOG_LIMIT = 100;
+
 /** Query options a window view accepts. Unknown or invalid values fall back to defaults. */
 export interface RepoWindowQuery {
   readonly page: number;
@@ -62,6 +67,8 @@ export interface RepoWindowQuery {
   readonly mode: ComposerView['mode'];
   /** The commit the log inspector shows. Null when the request names none. */
   readonly selected: string | null;
+  /** The earlier version an interdiff starts from, with the revision as the later one. Null for an ordinary diff. */
+  readonly from: string | null;
 }
 
 /** Parses the window's query string. Values that do not look like ids or paths are dropped. */
@@ -72,8 +79,10 @@ export function parseRepoWindowQuery(url: URL): RepoWindowQuery {
   const side = url.searchParams.get('side');
   const mode = url.searchParams.get('mode');
   const commit = url.searchParams.get('commit');
+  const from = url.searchParams.get('from');
   return {
     selected: commit !== null && (isGitObjectId(commit) || isJjCommitId(commit)) ? commit : null,
+    from: from !== null && isJjCommitId(from) ? from : null,
     page: Number.isInteger(page) && page >= 1 && page <= 100000 ? page : 1,
     revision: revision !== null && isRevisionText(revision) ? revision : null,
     file:
@@ -205,6 +214,12 @@ export async function loadRepoWindow(
   const diff = wanted('diff')
     ? await attempt(() => loadDiff(vcs, workspace, gitTarget, query, options))
     : empty;
+  // The evolution is the jj change's earlier versions, for the inspector. Git has no evolog.
+  const changeId = commit?.data?.changeId ?? null;
+  const evolution =
+    vcs === 'jj' && changeId !== null
+      ? await attempt(() => readJjEvolog(workspace, changeId, EVOLOG_LIMIT, options))
+      : null;
   const figures = state.monitor.figures(repo.id);
   return {
     repo,
@@ -217,6 +232,7 @@ export async function loadRepoWindow(
     logPage: query.page,
     selected,
     commit,
+    evolution,
     diff,
     refs,
     worktrees: wanted('worktrees') ? (figures.worktrees ?? []) : [],
@@ -252,9 +268,16 @@ async function loadDiff(
   options: { signal: AbortSignal },
 ): Promise<DiffView> {
   const revision = query.revision ?? (vcs === 'jj' ? '@' : 'workdir');
+  // An interdiff compares two versions of a jj change, so it needs a revision to compare against.
+  const interdiffFrom = vcs === 'jj' ? query.from : null;
+  if (interdiffFrom !== null && query.revision === null) {
+    throw new Error('An interdiff needs the later version as its revision.');
+  }
   let files: DiffListEntry[];
   let selected: DiffFile | null = null;
-  if (vcs === 'jj') {
+  if (interdiffFrom !== null) {
+    files = await readJjInterdiffList(workspace, interdiffFrom, revision, options);
+  } else if (vcs === 'jj') {
     files = await readJjDiffList(workspace, revision, options);
   } else {
     const source: GitDiffSource =
@@ -266,14 +289,16 @@ async function loadDiff(
   const chosen = query.file === null ? undefined : shown.find((item) => item.path === query.file);
   if (chosen !== undefined) {
     selected =
-      vcs === 'jj'
-        ? await readJjFilePatch(workspace, revision, chosen, options)
-        : await readGitFilePatch(
-            gitTarget,
-            revision === 'workdir' ? { kind: 'workdir' } : { kind: 'commit', id: revision },
-            chosen,
-            options,
-          );
+      interdiffFrom !== null
+        ? await readJjInterdiffFilePatch(workspace, interdiffFrom, revision, chosen, options)
+        : vcs === 'jj'
+          ? await readJjFilePatch(workspace, revision, chosen, options)
+          : await readGitFilePatch(
+              gitTarget,
+              revision === 'workdir' ? { kind: 'workdir' } : { kind: 'commit', id: revision },
+              chosen,
+              options,
+            );
   }
   return {
     files: shown,
@@ -281,6 +306,7 @@ async function loadDiff(
     selected,
     selectedPath: chosen?.path ?? null,
     revision,
+    interdiffFrom,
   };
 }
 

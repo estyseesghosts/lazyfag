@@ -369,7 +369,7 @@ export async function readJjEvolog(
         '-n',
         String(limit),
         '-T',
-        'commit.commit_id() ++ "\\x1f" ++ commit.author().timestamp().format("%s") ++ "\\x1f" ++ commit.description().first_line() ++ "\\x1e"',
+        'commit.commit_id() ++ "\\x1f" ++ operation.time().end().format("%s") ++ "\\x1f" ++ commit.description().first_line() ++ "\\x1f" ++ operation.id().short() ++ "\\x1f" ++ operation.description().first_line() ++ "\\x1e"',
       ],
       options,
     ),
@@ -378,11 +378,19 @@ export async function readJjEvolog(
   const entries: EvologEntry[] = [];
   for (const record of result.stdout.split('\x1e')) {
     const fields = record.replace(/^\n+/, '').split('\x1f');
-    if (fields.length !== 3) {
+    if (fields.length !== 5) {
       continue;
     }
-    const [commitId = '', time = '', subject = ''] = fields;
-    entries.push({ commitId, timeUnix: Number(time), subject });
+    const [commitId = '', time = '', subject = '', operationId = '', operationDescription = ''] =
+      fields;
+    entries.push({
+      commitId,
+      timeUnix: Number(time),
+      subject,
+      operationId,
+      // jj appends the id of the commit a describe or rewrite touched; the list shows the bare action.
+      operationDescription: operationDescription.replace(/ [0-9a-f]{40}$/, ''),
+    });
   }
   return entries;
 }
@@ -416,6 +424,67 @@ export async function readJjFilePatch(
     'jj diff --git',
   );
   const file = parsePatch(result.stdout, { maxLines: PATCH_LINE_LIMIT })[0];
+  if (file === undefined) {
+    return null;
+  }
+  return {
+    ...file,
+    state: file.state === 'modified' ? entry.state : file.state,
+    truncated: file.truncated || result.truncated,
+  };
+}
+
+/**
+ * Lists the files that differ between two versions of a change: what the
+ * second version changed relative to the first, once the first is rebased onto
+ * the second's parents. Both revisions must already be validated.
+ */
+export async function readJjInterdiffList(
+  workspacePath: string,
+  from: string,
+  to: string,
+  options: CommandOptions = {},
+): Promise<DiffListEntry[]> {
+  const result = requireSuccess(
+    await runJjRead(
+      workspacePath,
+      ['interdiff', '--from', requireRevision(from), '--to', requireRevision(to), '--summary'],
+      options,
+    ),
+    'jj interdiff --summary',
+  );
+  return parseJjSummary(result.stdout);
+}
+
+/** One file's interdiff patch between two versions of a change. The revisions must already be validated. */
+export async function readJjInterdiffFilePatch(
+  workspacePath: string,
+  from: string,
+  to: string,
+  entry: DiffListEntry,
+  options: CommandOptions = {},
+): Promise<DiffFile | null> {
+  const result = requireSuccess(
+    await runJjRead(
+      workspacePath,
+      [
+        'interdiff',
+        '--from',
+        requireRevision(from),
+        '--to',
+        requireRevision(to),
+        '--git',
+        '--color=never',
+        filesetFor(entry.path),
+      ],
+      { ...options, maxOutputBytes: 2 * 1024 * 1024 },
+    ),
+    'jj interdiff --git',
+  );
+  // jj interdiff ignores the fileset and can list other files first, so the file is chosen by path.
+  const file = parsePatch(result.stdout, { maxLines: PATCH_LINE_LIMIT }).find(
+    (item) => item.path === entry.path,
+  );
   if (file === undefined) {
     return null;
   }

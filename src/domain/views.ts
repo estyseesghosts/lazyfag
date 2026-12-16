@@ -151,11 +151,19 @@ export interface OperationEntry {
   readonly current: boolean;
 }
 
-/** One earlier version of a jj change, newest first. */
+/**
+ * One version of a jj change, newest first; the first entry is the current
+ * version. The time and description come from the operation that wrote the
+ * version, because a rewritten commit keeps its original author timestamp.
+ */
 export interface EvologEntry {
   readonly commitId: string;
+  /** When the operation that wrote this version finished, in epoch seconds. */
   readonly timeUnix: number;
   readonly subject: string;
+  readonly operationId: string;
+  /** The operation's description, such as "snapshot working copy" or "describe commit". */
+  readonly operationDescription: string;
 }
 
 /** Which side of the git index the staging view shows. */

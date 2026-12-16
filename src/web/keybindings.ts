@@ -103,6 +103,13 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   },
   {
     scope: 'log',
+    keys: ['v'],
+    action: 'log.evolution',
+    description: 'Move to the Evolution list of the selected change, to open an earlier version',
+    reference: 'no lazyjj or lazygit key for evolog; jj evolog is the source',
+  },
+  {
+    scope: 'log',
     keys: ['.'],
     action: 'log.olderPage',
     description: 'Show the older page of commits',

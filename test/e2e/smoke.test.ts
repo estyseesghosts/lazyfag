@@ -18,6 +18,7 @@ import { type Browser, type BrowserContext, chromium, type Page } from 'playwrig
 import type { AppConfig } from '../../src/config.ts';
 import { type StartedServer, startServer } from '../../src/server/server.ts';
 import { buildFixtures } from '../fixtures/build.ts';
+import { buildEvolvingRepo, EVOLVING_REPO } from '../fixtures/evolution.ts';
 
 declare global {
   interface Window {
@@ -133,6 +134,7 @@ describe('browser', () => {
     root = await mkdtemp(join(tmpdir(), 'lazyfag-e2e-'));
     cacheDir = await mkdtemp(join(tmpdir(), 'lazyfag-e2e-cache-'));
     await buildFixtures(join(root, 'repos'));
+    await buildEvolvingRepo(join(root, 'repos'));
     const port = await freePort();
     const config: AppConfig = {
       root: join(root, 'repos'),
@@ -506,4 +508,47 @@ describe('browser', () => {
     },
     SHORT_TIMEOUT,
   );
+
+  // The muted link colour of the Evolution list, from the tokens for each appearance.
+  const MUTED: Readonly<Record<'dark' | 'light', string>> = {
+    dark: 'rgb(168, 168, 180)',
+    light: 'rgb(85, 85, 95)',
+  };
+
+  for (const scheme of ['dark', 'light'] as const) {
+    test(
+      `the jj Evolution list opens an interdiff from the v key, in the ${scheme} token colours`,
+      async () => {
+        const { context, page, errors } = await open(scheme, `/repos/${EVOLVING_REPO}/log`);
+        try {
+          await page.waitForSelector('[data-evolution-item]', { state: 'visible' });
+          const items = page.locator('[data-evolution-item]');
+          expect(await items.count()).toBeGreaterThanOrEqual(4);
+          const color = await items.first().evaluate((element) => getComputedStyle(element).color);
+          expect(color).toBe(MUTED[scheme]);
+
+          // v moves focus into the list at its first version, a snapshot with no content change.
+          await page.keyboard.press('v');
+          const first = await page.evaluate(
+            () => document.activeElement?.hasAttribute('data-evolution-item') ?? false,
+          );
+          expect(first).toBe(true);
+          await page.keyboard.press('Tab');
+          // The second version is the describe before the last edit; its interdiff adds one line.
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('.diff-note', { state: 'visible' });
+          expect(page.url()).toContain(`/repos/${EVOLVING_REPO}/diff?rev=`);
+          expect(page.url()).toContain('&from=');
+          await page.locator('.file-link', { hasText: 'f.txt' }).click();
+          await page.waitForSelector('.diff-line.is-add', { state: 'visible' });
+          const added = await page.locator('.diff-line.is-add .code').allTextContents();
+          expect(added).toEqual(['d']);
+          expect(errors).toEqual([]);
+        } finally {
+          await context.close();
+        }
+      },
+      SHORT_TIMEOUT,
+    );
+  }
 });

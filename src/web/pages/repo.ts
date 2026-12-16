@@ -19,7 +19,7 @@ import type {
   StatusView,
 } from '../../domain/views.ts';
 import type { Appearance } from '../appearance.ts';
-import { formatAge } from '../format.ts';
+import { formatAge, formatSince } from '../format.ts';
 import { html, type RawHtml, raw } from '../html.ts';
 import { renderHelp } from './help.ts';
 import { renderPage } from './shell.ts';
@@ -148,7 +148,40 @@ function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): Ra
 }
 
 /** The inspector beside the log: the selected commit's message, its size and its parent. */
-function commitInspector(model: RepoWindowModel): RawHtml {
+/**
+ * The Evolution list for a jj change: its earlier versions, newest first. Each
+ * links to the interdiff from that version to the one after it, which is the
+ * next-newer entry. The list is linear: a change with divergent or merged
+ * versions shows the chain the evolog returns, one entry after another.
+ */
+function evolutionSection(model: RepoWindowModel, nowMs: number): RawHtml {
+  const load = model.evolution;
+  if (load === null) {
+    return html``;
+  }
+  if (load.data === null) {
+    return html`<section class="evolution" aria-label="Evolution"><h3 class="inspector-subhead">Evolution</h3>${errorBlock(load)}</section>`;
+  }
+  const versions = load.data;
+  const earlier = versions.slice(1);
+  if (earlier.length === 0) {
+    return html`<section class="evolution" aria-label="Evolution"><h3 class="inspector-subhead">Evolution</h3><p class="evidence">No earlier versions.</p></section>`;
+  }
+  return html`<section class="evolution" aria-label="Evolution">
+    <h3 class="inspector-subhead">Evolution</h3>
+    <ul class="evolution-list">${earlier.map((older, index) => {
+      const newer = versions[index];
+      const href = repoViewHref(
+        model.repo.id,
+        'diff',
+        `?rev=${encodeURIComponent(newer?.commitId ?? '')}&from=${encodeURIComponent(older.commitId)}`,
+      );
+      return html`<li><a class="evolution-link" data-evolution-item href="${href}"><span class="mono">${older.commitId.slice(0, 7)}</span> <span class="muted">${formatSince(older.timeUnix * 1000, nowMs)}</span><br><span>${older.operationDescription}</span></a></li>`;
+    })}</ul>
+  </section>`;
+}
+
+function commitInspector(model: RepoWindowModel, nowMs: number): RawHtml {
   const load = model.commit;
   if (load === null) {
     return html``;
@@ -178,6 +211,7 @@ function commitInspector(model: RepoWindowModel): RawHtml {
       <strong>${subject}</strong>
       ${body === '' ? '' : html`<p class="preview-body">${body}</p>`}
       <p class="evidence">${facts}</p>
+      ${evolutionSection(model, nowMs)}
     </div>
   </aside>`;
 }
@@ -206,7 +240,7 @@ function logView(model: RepoWindowModel, nowMs: number): RawHtml {
       ${older === null ? '' : html`<a data-action="log.olderPage" href="${older}">Older</a>`}
     </nav>
   </div></section>
-  ${commitInspector(model)}`;
+  ${commitInspector(model, nowMs)}`;
 }
 
 function diffLine(line: DiffLine): RawHtml {
@@ -242,7 +276,13 @@ function diffView(model: RepoWindowModel): RawHtml {
   if (data === null) {
     return html`${errorBlock(model.diff)}`;
   }
-  const base = repoViewHref(model.repo.id, 'diff', `?rev=${encodeURIComponent(data.revision)}`);
+  const interdiff =
+    data.interdiffFrom === null ? '' : `&from=${encodeURIComponent(data.interdiffFrom)}`;
+  const base = repoViewHref(
+    model.repo.id,
+    'diff',
+    `?rev=${encodeURIComponent(data.revision)}${interdiff}`,
+  );
   const list =
     data.files.length === 0
       ? html`<p class="empty">No changed files.</p>`
@@ -251,7 +291,12 @@ function diffView(model: RepoWindowModel): RawHtml {
             <a class="file-link" data-list-item href="${`${base}&file=${encodeURIComponent(file.path)}`}"><span class="verdict">${file.state}</span> <span class="path">${file.path}</span></a>
           </li>`,
         )}</ul>`;
+  const interdiffNote =
+    data.interdiffFrom === null
+      ? ''
+      : html`<p class="muted diff-note">Interdiff: how the change from <span class="mono">${data.interdiffFrom.slice(0, 7)}</span> differs from <span class="mono">${data.revision.slice(0, 7)}</span>, the later version.</p>`;
   return html`
+    ${interdiffNote}
     <div class="diff-layout">
       <nav class="file-pane" aria-label="Changed files">
         ${list}

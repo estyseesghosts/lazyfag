@@ -70,6 +70,16 @@
     return false;
   }
 
+  // Moves focus to the first earlier version in the inspector's Evolution list. Enter opens it.
+  function focusEvolution() {
+    var first = document.querySelector('[data-evolution-item]');
+    if (first === null) {
+      return false;
+    }
+    first.focus();
+    return true;
+  }
+
   function moveSource(step) {
     var links = Array.prototype.slice.call(document.querySelectorAll('.source-list a'));
     var current = links.findIndex((link) => link.getAttribute('aria-current') === 'page');
@@ -260,6 +270,10 @@
       }
     } else if (key === ']') {
       if (moveSource(1)) {
+        event.preventDefault();
+      }
+    } else if (key === 'v') {
+      if (focusEvolution()) {
         event.preventDefault();
       }
     } else if (key === ',') {

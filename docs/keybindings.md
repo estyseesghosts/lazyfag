@@ -52,10 +52,11 @@ Scope: Changes.
 
 Scope: Log.
 
-| Keys | Action                         | Reference            |
-| ---- | ------------------------------ | -------------------- |
-| `,`  | Show the newer page of commits | lazygit PrevPage "," |
-| `.`  | Show the older page of commits | lazygit NextPage "." |
+| Keys | Action                                                                        | Reference                                                    |
+| ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `,`  | Show the newer page of commits                                                | lazygit PrevPage ","                                         |
+| `v`  | Move to the Evolution list of the selected change, to open an earlier version | no lazyjj or lazygit key for evolog; jj evolog is the source |
+| `.`  | Show the older page of commits                                                | lazygit NextPage "."                                         |
 
 ## Diff keys
 

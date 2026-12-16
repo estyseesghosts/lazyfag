@@ -6,6 +6,7 @@ import type {
   ComposerView,
   DiffFile,
   DiffListEntry,
+  EvologEntry,
   LogPage,
   OperationEntry,
   RefEntry,
@@ -44,6 +45,11 @@ export interface DiffView {
   readonly selected: DiffFile | null;
   readonly selectedPath: string | null;
   readonly revision: string;
+  /**
+   * The earlier version when this view shows an interdiff from it to
+   * `revision`; null for an ordinary diff.
+   */
+  readonly interdiffFrom: string | null;
 }
 
 /** Everything a repository window shows for one view. */
@@ -61,6 +67,8 @@ export interface RepoWindowModel {
   /** The commit the log inspector shows: the requested one, or the first on the page. Null outside the log view. */
   readonly selected: string | null;
   readonly commit: ViewLoad<CommitDetail> | null;
+  /** The earlier versions of the selected jj change, newest first. Null outside jj or without a change. */
+  readonly evolution: ViewLoad<EvologEntry[]> | null;
   readonly diff: ViewLoad<DiffView>;
   readonly refs: ViewLoad<RefEntry[]>;
   readonly worktrees: readonly WorktreeInfo[];
