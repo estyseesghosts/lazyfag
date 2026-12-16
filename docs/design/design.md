@@ -126,7 +126,7 @@ Layout. A window with the frame band on top (title row and toolbar). The body is
 +-----------------------------------------------------------------------+
 ```
 
-Hierarchy. The current filter is the one focused selection on the page. The table rows have no separators (spec 10.3), so the repository name in bold and the path in dim mono do the grouping. The ownership verdict is text, not colour, with the evidence beside it. An `unknown` verdict gets a Paused light, because it needs a decision, and nothing else gets a light. The Size, Build dirs and Activity columns are present now and show "not scanned" until the M2 monitoring jobs exist.
+Hierarchy. The current filter is the one focused selection on the page. The table rows have no separators (spec 10.3), so the repository name in bold and the path in dim mono do the grouping. The ownership verdict is text, not colour, with the evidence beside it. An `unknown` verdict gets a Paused light, because it needs a decision, and nothing else gets a light. The Size, Build dirs and Activity columns are filled by the M2 monitoring jobs. A cell shows "not scanned" only until its first figure is computed, and the figures update live afterwards.
 
 Keyboard. Tab moves into the source list, and Up and Down change the filter (HIG A11Y-14, p.111). Tab then moves to the table and Up and Down move rows. Return opens the repository. Space has no action on a row. The filter field takes focus on `/` (invented, see section 6). Esc clears the filter. Sorting by clicking a header is my addition (section 6). Spec 10.3 gives a sorted column a bold label and an arrow.
 
@@ -277,7 +277,7 @@ The list below is everything I had to decide that neither source covers. Each on
 
 This proposal was written before implementation and approved by the owner, with the decisions in section 7.
 
-## 7. Owner decisions (2026-12-15)
+## 8. Owner decisions (2026-12-15)
 
 The owner approved this proposal. Conflicts resolve as follows. First, progress fill is white. Second, sheets attach at the bottom of the frame band. Third, alerts and confirmation sheets have no title. Fourth, there is no command palette, and the HIG menu-command rule is waived for the browser. Fifth, the focus ring is drawn 1 px inside the bounds. Sixth, the chosen-segment fill is the palette token #0A0A0E. Seventh, a page without focus counts as an inactive window.
 
