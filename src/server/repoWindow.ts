@@ -27,6 +27,7 @@ import {
   readGitFilePatch,
   readGitLog,
   readGitRefs,
+  readGitStashes,
   readGitStatus,
 } from '../vcs/git/views.ts';
 import {
@@ -206,6 +207,8 @@ export async function loadRepoWindow(
   const refs = await attempt(() =>
     vcs === 'jj' ? readJjRefs(workspace, options) : readGitRefs(gitTarget, options),
   );
+  // Stashes are listed for every git view, because the source list shows them on each one.
+  const stashes = vcs === 'git' ? await attempt(() => readGitStashes(gitTarget, options)) : empty;
   const operations = wanted('operations')
     ? await attempt(() =>
         vcs === 'jj' ? readJjOperations(workspace, OPERATION_LIMIT, options) : Promise.resolve([]),
@@ -235,6 +238,7 @@ export async function loadRepoWindow(
     evolution,
     diff,
     refs,
+    stashes,
     worktrees: wanted('worktrees') ? (figures.worktrees ?? []) : [],
     operations,
     composer,

@@ -11,6 +11,7 @@ import type {
   OperationEntry,
   RefEntry,
   StagingView,
+  StashEntry,
   StatusView,
 } from './views.ts';
 
@@ -71,6 +72,8 @@ export interface RepoWindowModel {
   readonly evolution: ViewLoad<EvologEntry[]> | null;
   readonly diff: ViewLoad<DiffView>;
   readonly refs: ViewLoad<RefEntry[]>;
+  /** The stash entries of a git repository, newest first. Empty data for jj, which has no stash. */
+  readonly stashes: ViewLoad<StashEntry[]>;
   readonly worktrees: readonly WorktreeInfo[];
   readonly operations: ViewLoad<OperationEntry[]>;
   /** The commit composer, for the commit view of a writable git repository. */

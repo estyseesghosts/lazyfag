@@ -12,6 +12,7 @@ import type {
   LogEntry,
   LogPage,
   RefEntry,
+  StashEntry,
   StatusView,
 } from '../../domain/views.ts';
 import { type CommandOptions, type GitTarget, requireSuccess, runGitRead } from '../exec.ts';
@@ -174,6 +175,20 @@ export function parseGitRefs(text: string): RefEntry[] {
   return refs;
 }
 
+/** Stash entries as `git stash list` prints them: ref, commit and subject, one per line, newest first. */
+export function parseGitStashes(text: string): StashEntry[] {
+  const entries: StashEntry[] = [];
+  for (const line of text.split('\n')) {
+    const [ref = '', commit = '', message = ''] = line.split('\x1f');
+    const match = /^stash@\{(\d+)\}$/.exec(ref);
+    if (match === null || !isGitObjectId(commit)) {
+      continue;
+    }
+    entries.push({ index: Number(match[1]), commit, message });
+  }
+  return entries;
+}
+
 /** Where a diff comes from: the working copy against HEAD, or one commit against its parent. */
 export type GitDiffSource =
   { readonly kind: 'workdir' } | { readonly kind: 'commit'; readonly id: string };
@@ -300,6 +315,18 @@ export async function readGitRefs(
     'git for-each-ref',
   );
   return parseGitRefs(result.stdout);
+}
+
+/** Reads the stash entries of a repository. Read-only: `git stash list` is the one stash form read mode allows. */
+export async function readGitStashes(
+  target: GitTarget,
+  options: CommandOptions = {},
+): Promise<StashEntry[]> {
+  const result = requireSuccess(
+    await runGitRead(target, ['stash', 'list', '--format=%gd%x1f%H%x1f%gs'], options),
+    'git stash list',
+  );
+  return parseGitStashes(result.stdout);
 }
 
 /** Lists the files a diff touches, without their patches. */

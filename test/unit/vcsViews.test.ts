@@ -1,6 +1,11 @@
 /** Parsers for the git and jj view output, on hand-written samples of the exact formats. */
 import { describe, expect, test } from 'bun:test';
-import { parseGitLogRecords, parseGitRefs, parseGitStatus } from '../../src/vcs/git/views.ts';
+import {
+  parseGitLogRecords,
+  parseGitRefs,
+  parseGitStashes,
+  parseGitStatus,
+} from '../../src/vcs/git/views.ts';
 import { parseJjBookmarks, parseJjLogRecords, parseJjOperations } from '../../src/vcs/jj/views.ts';
 import { parseJjSummary, parseNameStatusZ, parsePatch } from '../../src/vcs/patch.ts';
 import { isGitObjectId, isJjChangeId, isJjCommitId } from '../../src/vcs/revision.ts';
@@ -97,6 +102,29 @@ describe('git status', () => {
     expect(status.changes).toEqual([
       { path: 'conflicted.ts', oldPath: null, state: 'conflicted', staged: false },
     ]);
+  });
+});
+
+describe('git stashes', () => {
+  test('reads each stash entry with its index, commit and subject, newest first', () => {
+    const commit = 'a'.repeat(40);
+    const other = 'b'.repeat(40);
+    const text = [
+      ['stash@{0}', commit, 'WIP on main: 1234567 second'].join('\x1f'),
+      ['stash@{1}', other, 'On feature: keep this'].join('\x1f'),
+      '',
+    ].join('\n');
+    expect(parseGitStashes(text)).toEqual([
+      { index: 0, commit, message: 'WIP on main: 1234567 second' },
+      { index: 1, commit: other, message: 'On feature: keep this' },
+    ]);
+  });
+
+  test('drops lines that are not a stash ref with a commit id', () => {
+    expect(
+      parseGitStashes(['refs/heads/main\x1f' + 'c'.repeat(40) + '\x1fx', '\n'].join('\n')),
+    ).toEqual([]);
+    expect(parseGitStashes('stash@{0}\x1fnot-a-commit\x1fmsg')).toEqual([]);
   });
 });
 

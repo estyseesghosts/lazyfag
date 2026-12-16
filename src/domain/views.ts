@@ -142,6 +142,13 @@ export interface RefEntry {
   readonly current: boolean;
 }
 
+/** One stash entry. Index 0 is the newest. The message is the stash subject as git prints it. */
+export interface StashEntry {
+  readonly index: number;
+  readonly commit: string;
+  readonly message: string;
+}
+
 /** One entry in jj's operation log, newest first. */
 export interface OperationEntry {
   readonly id: string;
