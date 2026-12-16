@@ -32,6 +32,7 @@ describe('repository window routes', () => {
       port: PORT,
       maxDepth: 6,
       cacheDir,
+      journalDir: join(cacheDir, 'journal'),
       identity: { emails: ['jules@foxtails.me'], githubLogins: ['estyseesghosts'] },
     };
     state = await createState(config);

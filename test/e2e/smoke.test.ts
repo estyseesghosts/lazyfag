@@ -56,6 +56,7 @@ describe('browser smoke', () => {
       port,
       maxDepth: 6,
       cacheDir,
+      journalDir: join(cacheDir, 'journal'),
       identity: { emails: ['jules@foxtails.me'], githubLogins: ['estyseesghosts'] },
     };
     started = await startServer(config);

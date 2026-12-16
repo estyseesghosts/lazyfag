@@ -11,6 +11,8 @@ export interface AppConfig {
   readonly port: number;
   readonly maxDepth: number;
   readonly cacheDir: string;
+  /** Where the operation journal is written. Kept apart from the cache, because it is a record, not an optimization. */
+  readonly journalDir: string;
   readonly identity: Identity;
 }
 
@@ -19,6 +21,7 @@ interface FileConfig {
   port?: number;
   maxDepth?: number;
   cacheDir?: string;
+  journalDir?: string;
   me?: string[];
   githubOwner?: string[];
 }
@@ -36,6 +39,7 @@ Options:
   --port <n>              HTTP port on 127.0.0.1 (default 7777)
   --depth <n>             maximum scan depth (default 6)
   --cache-dir <dir>       cache directory (default ~/.cache/lazyfag)
+  --journal-dir <dir>     operation journal (default ~/.local/state/lazyfag/journal)
   --me <email>            commit email that counts as mine (repeatable)
   --github-owner <login>  GitHub login that counts as mine (repeatable)
   --config <file>         JSON config file (default ~/.config/lazyfag/config.json)
@@ -66,6 +70,9 @@ function asFileConfig(value: unknown): FileConfig {
   }
   if ('cacheDir' in value && typeof value.cacheDir === 'string') {
     config.cacheDir = value.cacheDir;
+  }
+  if ('journalDir' in value && typeof value.journalDir === 'string') {
+    config.journalDir = value.journalDir;
   }
   const me = 'me' in value ? asStringArray(value.me) : undefined;
   if (me !== undefined) {
@@ -126,6 +133,7 @@ export async function parseConfig(argv: readonly string[]): Promise<AppConfig | 
       port: { type: 'string' },
       depth: { type: 'string' },
       'cache-dir': { type: 'string' },
+      'journal-dir': { type: 'string' },
       me: { type: 'string', multiple: true },
       'github-owner': { type: 'string', multiple: true },
       config: { type: 'string' },
@@ -149,6 +157,11 @@ export async function parseConfig(argv: readonly string[]): Promise<AppConfig | 
     port,
     maxDepth,
     cacheDir: resolve(values['cache-dir'] ?? file.cacheDir ?? join(homedir(), '.cache', 'lazyfag')),
+    journalDir: resolve(
+      values['journal-dir'] ??
+        file.journalDir ??
+        join(homedir(), '.local', 'state', 'lazyfag', 'journal'),
+    ),
     identity: { emails, githubLogins },
   };
 }

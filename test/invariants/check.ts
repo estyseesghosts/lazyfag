@@ -43,6 +43,7 @@ const ALLOWED_LAYER_EDGES: Readonly<Record<string, ReadonlySet<string>>> = {
   ownership: new Set(['domain', 'vcs', 'storage', 'discovery', 'ownership']),
   monitoring: new Set(['domain', 'vcs', 'discovery', 'ownership', 'storage', 'monitoring']),
   storage: new Set(['domain', 'storage']),
+  writes: new Set(['domain', 'vcs', 'storage', 'writes']),
   github: new Set(['domain', 'storage', 'github']),
   server: new Set([
     'domain',
@@ -51,6 +52,7 @@ const ALLOWED_LAYER_EDGES: Readonly<Record<string, ReadonlySet<string>>> = {
     'monitoring',
     'ownership',
     'storage',
+    'writes',
     'server',
     'web',
   ]),
@@ -63,6 +65,10 @@ function layerOf(path: string): string | null {
 
 function isStorage(path: string): boolean {
   return path.startsWith('src/storage/');
+}
+
+function isWriteLayer(path: string): boolean {
+  return path.startsWith('src/writes/');
 }
 
 function isGithub(path: string): boolean {
@@ -183,6 +189,18 @@ function checkApis(file: SourceFile, source: ts.SourceFile, findings: Finding[])
           detail: `${name} may only be called by src/storage`,
         });
       }
+    }
+    if (
+      ts.isIdentifier(node) &&
+      node.text === 'runGitWrite' &&
+      !isWriteLayer(file.path) &&
+      !isExec(file.path)
+    ) {
+      findings.push({
+        path: file.path,
+        rule: 'write-gateway',
+        detail: 'runGitWrite may only be used by src/writes (the write gateway)',
+      });
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const callee = node.expression.text;
