@@ -87,6 +87,12 @@ Build folders come from a search of the root for build output such as
 `Get-BuildFolderSize.ps1`. A matching folder is reported once and not searched
 inside, so build output nested in another one counts toward its parent.
 
+Hard-linked files count once. Package managers link installed files from a
+shared cache, so one inode appears in many build folders. Within a tree each
+inode is counted once. Across folders, a shared inode is charged to the first
+folder that reaches it, and a folder nested in another is dropped before
+sizing, so nothing is counted twice.
+
 Freshness:
 
 - Each figure stores a fingerprint and the time it was computed. The fingerprint
@@ -111,16 +117,61 @@ Known limits:
 ## Live updates
 
 `GET /api/events` is a server-sent event stream. The first `snapshot` event
-carries the figure text of every row. Later events are `repo`, `job`, `build`
-and `scan`. A comment heartbeat is sent every 15 seconds. At most 8 streams are
-open at once, and further clients get 503. A stream is released when its client
+carries `repos`, one cell row per repository, and `jobs`. A cell row holds
+`repoId`, `size`, `build` and `activity`, each as display text. Later events:
+
+- `repo`: one cell row, plus `updating`, when its figures change.
+- `build`: `computedAt`, `stale`, `updating`, `searchErrors`, `skippedLinks`
+  and `cells` for every repository.
+- `job` and `scan`: unchanged.
+
+A comment heartbeat is sent every 15 seconds. At most 8 streams are open at
+once, and further clients get 503. A stream is released when its client
 disconnects. Only GET is accepted, so HEAD gets 405.
 
 `GET /api/monitor` returns the figures, build folders, running jobs and recorded
 job failures as JSON.
 
-The dashboard script `/assets/dashboard.js` sets each row's figures line with
-`textContent`. The page CSP allows scripts from this origin only.
+The dashboard script `/assets/dashboard.js` sets each cell with `textContent`,
+located by `data-repo` and `data-cell`. The page CSP allows scripts and styles
+from this origin only, and no element carries a `style` attribute.
+
+## Repository windows
+
+`/repos/<id>/<view>` renders one repository window. The views are `status`,
+`log`, `diff`, `refs`, `worktrees` and `operations`. A repository with jj
+metadata is read through jj, and any other through git. Operations exist only
+for jj. Every view is read-only: no route accepts a write, and the read
+allowlists in `src/vcs/exec.ts` reject every mutating subcommand.
+
+jj reads pass `--ignore-working-copy`, so working-copy figures show the last
+snapshot. Log pages hold 100 commits. The graph is laid out from the top of
+history, so it stays correct across pages. A diff lists its files first, and a
+patch is read only for the file that is opened. A file list is cut at 2000
+files, and a patch at 4000 lines per file. Each command's output is capped.
+
+`GET /api/repos/<id>/evolog?change=<id>` returns a jj change's evolog as JSON.
+The window has no evolog view.
+
+Measured on a 24,027-commit git repository with a remote. Each number is the
+median of three runs of the read function, not the full HTTP request:
+
+| Read                        | Median |
+| --------------------------- | ------ |
+| status                      | 15 ms  |
+| refs                        | 33 ms  |
+| log page 1 (100 commits)    | 130 ms |
+| log page 100 (offset 9,900) | 163 ms |
+| diff list, one commit       | 1.4 ms |
+| one file patch              | 1.8 ms |
+| diff list, working copy     | 3.9 ms |
+
+Assets served under `/assets/` are `tokens.css`, `app.css`, `dashboard.js`,
+`keys.js` and the two Geist variable fonts. Anything else is a 404.
+
+Keys are defined once, in `src/web/keybindings.ts`. The `?` help panel and
+`docs/keybindings.md` are both generated from that table. `bun run docs:keys`
+regenerates the document, and a test fails when it is stale.
 
 ## Cache
 
@@ -146,6 +197,10 @@ invariant tests parse `src/` with the TypeScript compiler API and fail on
 forbidden imports or APIs; a self-test plants violations to prove the checker
 catches them. The server tests exercise the request handler directly, including
 Host, origin and method rejection, the event stream and its client limit.
+
+Headless browser tests (`bun run e2e`) open the dashboard, a repository
+window and the help panel in both colour schemes, using Playwright's cached
+Chromium. They run outside `verify`, because they need that browser binary.
 
 ## Planned next
 

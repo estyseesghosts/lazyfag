@@ -25,6 +25,8 @@ export interface ViewLoad<T> {
 /** The diff view: the file list for a source, plus one selected file's patch. */
 export interface DiffView {
   readonly files: DiffListEntry[];
+  /** True when the diff changes more files than the list shows. */
+  readonly listTruncated: boolean;
   readonly selected: DiffFile | null;
   readonly selectedPath: string | null;
   readonly revision: string;

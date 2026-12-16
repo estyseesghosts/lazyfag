@@ -196,7 +196,10 @@ function diffView(model: RepoWindowModel): RawHtml {
         )}</ul>`;
   return html`
     <div class="diff-layout">
-      <nav class="file-pane" aria-label="Changed files">${list}</nav>
+      <nav class="file-pane" aria-label="Changed files">
+        ${list}
+        ${data.listTruncated ? html`<p class="muted">The list is cut at its limit.</p>` : ''}
+      </nav>
       <section class="patch" aria-label="Patch">
         ${data.selected === null ? html`<p class="muted">Choose a file to see its patch.</p>` : diffPatch(data.selected)}
       </section>

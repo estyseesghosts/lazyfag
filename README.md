@@ -4,10 +4,15 @@ A local dashboard and manager for every git and jj repository under one director
 It scans a root (default `~/workdir`), groups related repositories, shows their
 state, and tells you which work is yours.
 
-Status: read-only dashboard with live figures (M2): sizes, activity and build
-folders are computed in the background and pushed to the page. Repository
-management (staging, commits, bookmarks, push) is the next milestone. The write
-gateway does not exist yet, so nothing under `src/` can modify a repository.
+Status: read-only dashboard and repository windows (M3). The dashboard shows
+size, build folders and activity per repository, pushed live. Each repository
+opens in a window with status, log, diff, refs, worktrees and, for jj, the
+operation log. Nothing in the UI changes a repository. Repository management
+(staging, commits, bookmarks, push) is the next milestone, and the write gateway
+does not exist yet, so nothing under `src/` can modify a repository.
+
+Press `?` in any screen to list its keys. [docs/keybindings.md](docs/keybindings.md)
+has the full table.
 
 ## Requirements
 
@@ -64,3 +69,13 @@ single filesystem writer, and a single future network module. See
 TypeScript is pinned to 6.x because typescript-eslint does not support
 TypeScript 7 yet. The tsconfig is written for the strictest compiler settings
 available in that line.
+
+Browser smoke tests run separately, because they need Playwright's cached
+Chromium:
+
+```sh
+bun run e2e
+```
+
+They open the dashboard, a repository window and the help panel headless, in
+both colour schemes. The browser is never shown.

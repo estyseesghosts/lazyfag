@@ -11,6 +11,9 @@ import type { DiffFile, DiffListEntry, EvologEntry } from '../domain/views.ts';
 /** Commits shown per log page. */
 const LOG_PAGE_SIZE = 100;
 
+/** Changed files listed for one diff. Larger diffs are cut and say so. */
+const DIFF_LIST_LIMIT = 2000;
+
 /** Operations shown in the operation log. */
 const OPERATION_LIMIT = 200;
 
@@ -143,7 +146,9 @@ async function loadDiff(
       revision === 'workdir' ? { kind: 'workdir' } : { kind: 'commit', id: revision };
     files = await readGitDiffList(gitTarget, source, options);
   }
-  const chosen = query.file === null ? undefined : files.find((item) => item.path === query.file);
+  const listTruncated = files.length > DIFF_LIST_LIMIT;
+  const shown = files.slice(0, DIFF_LIST_LIMIT);
+  const chosen = query.file === null ? undefined : shown.find((item) => item.path === query.file);
   if (chosen !== undefined) {
     selected =
       vcs === 'jj'
@@ -156,7 +161,8 @@ async function loadDiff(
           );
   }
   return {
-    files,
+    files: shown,
+    listTruncated,
     selected,
     selectedPath: chosen?.path ?? null,
     revision,
