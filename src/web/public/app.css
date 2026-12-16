@@ -558,12 +558,21 @@ a:hover {
   white-space: normal;
 }
 
+/* The subject and its ref badge share a line; the subject clamps to two lines, and the badge keeps its width. */
+.subject-line {
+  align-items: flex-start;
+  display: flex;
+  gap: 6px;
+}
+
 .subject-link {
   color: var(--ink);
   display: -webkit-box;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 
 .subject-link:hover {

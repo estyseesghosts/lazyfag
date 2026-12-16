@@ -158,7 +158,7 @@ function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): Ra
   );
   return html`<tr class="${selected ? 'is-selected' : ''}">
     <td class="graph-cell">${graphSvg(entry.graph)}</td>
-    <td class="subject is-primary"><a class="subject-link" data-list-item href="${href}" title="${subjectText(entry.subject)}"${selected ? raw(' aria-current="true"') : ''}>${subjectHtml(entry.subject)}</a>${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
+    <td class="subject is-primary"><div class="subject-line"><a class="subject-link" data-list-item href="${href}" title="${subjectText(entry.subject)}"${selected ? raw(' aria-current="true"') : ''}>${subjectHtml(entry.subject)}</a>${entry.refs.length > 0 ? html`<span class="badge">${entry.refs.join(', ')}</span>` : ''}</div></td>
     <td>${entry.authorName}${entry.mine ? html` <span class="muted">you</span>` : ''}</td>
     <td class="mono is-wrap">${entry.changeId ?? entry.shortId}${entry.unpushed ? html` <span class="muted">not pushed</span>` : ''}${entry.conflict ? html` <span class="muted">conflict</span>` : ''}</td>
     <td>${formatAge(entry.timeUnix, nowMs)}</td>
