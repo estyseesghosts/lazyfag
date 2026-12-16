@@ -272,14 +272,14 @@ The list below is everything I had to decide that neither source covers. Each on
 
 1. Approve or change the translation of the native window model to browser pages (section 6, item 1).
 2. Resolve the conflicts in section 5, especially the progress colour (item 1), the sheet position (item 2) and the menu-command rule (item 4).
-3. Confirm font sourcing and licensing for Geist before any screen ships (section 6, item 2).
+3. Confirm font sourcing and licensing for Geist before any screen ships (section 6, item 2). Resolved: the owner confirmed the licence.
 4. Confirm the invented items you want to keep, especially the syntax, diff and keyboard choices (items 8 to 11).
 
-This proposal was written before implementation and approved by the owner, with the decisions in section 7.
+This proposal was written before implementation and approved by the owner, with the decisions in section 8.
 
 ## 8. Owner decisions (2026-12-15)
 
-The owner approved this proposal. Conflicts resolve as follows. First, progress fill is white. Second, sheets attach at the bottom of the frame band. Third, alerts and confirmation sheets have no title. Fourth, there is no command palette, and the HIG menu-command rule is waived for the browser. Fifth, the focus ring is drawn 1 px inside the bounds. Sixth, the chosen-segment fill is the palette token #0A0A0E. Seventh, a page without focus counts as an inactive window.
+The owner approved this proposal. Conflicts resolve as follows. First, progress fill follows spec 8.8 rather than the plan's off-white: `#FFFFFF` on Dark and `#0A0A0E` on Light, as the token table gives. Second, sheets attach at the bottom of the frame band. Third, alerts and confirmation sheets have no title. Fourth, there is no command palette, and the HIG menu-command rule is waived for the browser. Fifth, the focus ring is drawn 1 px inside the bounds. Sixth, the chosen-segment fill is the palette token #0A0A0E. Seventh, a page without focus counts as an inactive window.
 
 Keybindings are not final until they're cross-checked against lazygit (private-gitignore/lazygit, pkg/config/user_config.go defaults) and lazyjj. Follow their vocabulary where it's sane, and avoid common browser shortcuts such as Ctrl/Cmd+T, W, L, R, F, P, D, N, K, F5, F6, F11, F12, Alt+Left/Right, Ctrl+Tab, Backspace navigation, and Space scrolling outside lists. Record the final table in docs/keybindings.md, generated from one source of truth in code.
 
