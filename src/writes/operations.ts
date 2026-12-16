@@ -538,7 +538,16 @@ export async function previewOperation(
             ? 'Undo restores the stash entry.'
             : 'Undo is not offered for this operation.',
       };
-    case 'reset':
+    case 'reset': {
+      const resolved = await runner.read([
+        'rev-parse',
+        '--verify',
+        '--quiet',
+        `${descriptor.target}^{commit}`,
+      ]);
+      if (!resolved.ok) {
+        throw new RefusedOperation(`"${descriptor.target}" is not a commit in this repository.`);
+      }
       return {
         ...base,
         title: `Reset ${descriptor.mode} to ${descriptor.target.slice(0, 7)}`,
@@ -554,6 +563,7 @@ export async function previewOperation(
         ],
         reversibility: 'Undo moves HEAD back and restores the index.',
       };
+    }
   }
 }
 

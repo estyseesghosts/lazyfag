@@ -184,8 +184,8 @@ function evolutionSection(model: RepoWindowModel, nowMs: number): RawHtml {
 }
 
 /**
- * Reset to the selected commit, in a writable git repository. Soft and mixed run at once, with Undo in the
- * notice. Hard saves the tracked changes and asks first, behind the destructive sheet.
+ * Reset to the selected commit, in a writable git repository. All three modes ask first: soft and mixed
+ * on the standard sheet, hard on the destructive sheet, which also saves the tracked changes.
  */
 function resetActions(model: RepoWindowModel, target: string): RawHtml {
   if (model.writeRefusal !== null || model.vcs !== 'git') {

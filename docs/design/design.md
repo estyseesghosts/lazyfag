@@ -160,7 +160,7 @@ Why. Hunk-level staging is in the operation matrix for git only. The HIG source 
 
 Layout. The source list, a wide table, and a 280px inspector on the right. The table has five columns: a graph column of 64px, the subject, the author ("you" or "other"), the date, and the short hash. Rows are 26px (spec 7.2).
 
-Hierarchy. The graph is drawn in muted ink, and the selected row's graph turns black on the focused selection gradient. Commits that have not been pushed are marked in the commit column with a dim "not pushed" label, not with colour. The inspector shows the selected commit's body and its actions. Cherry-pick and Revert are secondary, because they change the branch. Reset to here is destructive and takes the sheet in 4.8.
+Hierarchy. The graph is drawn in muted ink, and the selected row's graph turns black on the focused selection gradient. Commits that have not been pushed are marked in the commit column with a dim "not pushed" label, not with colour. The inspector shows the selected commit's body and its actions. Cherry-pick and Revert are secondary, because they change the branch. Reset soft, Reset mixed and Reset hard each take the sheet in 4.8. Only hard is destructive.
 
 Keyboard. Up and Down move the selection through the table (A11Y-14). Right moves focus into the inspector. Enter opens the commit's diff in 4.5. Esc returns focus to the table.
 
@@ -345,10 +345,11 @@ A field there names a new branch at HEAD, and each local branch row has
 Switch and Delete. Stash entries sit below the branches in the same view,
 each with Apply, Pop and Drop. Stash push is a Stash button in the status
 toolbar, after Unstage all. The log inspector (section 4.4) gives the selected
-commit Reset soft, Reset mixed and Reset hard. Soft and mixed run at once, and
-their notice offers Undo, as other reversible writes do. Hard asks first
-behind the destructive sheet. The backend marks only hard as destructive, so
-section 4.4, which calls reset to here destructive, needs the owner's choice.
+commit Reset soft, Reset mixed and Reset hard. All three modes ask first, as the owner decided on 2026-12-15. Soft and mixed
+use the standard sheet, and hard uses the destructive sheet, which also saves
+the tracked changes first. Every reset carries a server confirmation token. The
+backend marks only hard as destructive. Soft and mixed still offer Undo in
+their notice, because the journal can reverse them.
 
 Keys follow lazygit where it has a counterpart. `n` names a new branch, Return
 or Space switches to a branch or applies a stash, `d` deletes or drops, and

@@ -121,6 +121,38 @@ describe('confirmation tokens', () => {
     expect(changedAspects(before, await captureState(harness.repoPath))).toEqual([]);
   });
 
+  test('soft and mixed resets return a preview first and move nothing', async () => {
+    for (const mode of ['soft', 'mixed'] as const) {
+      const harness = await makeHarness(join(root, `fixture-${mode}`));
+      const target = await harness.gateway.execute(
+        harness.repo,
+        { kind: 'reset', mode, target: 'HEAD~1' },
+        undefined,
+      );
+      expect(target.status).toBe('confirm');
+      if (target.status !== 'confirm') {
+        throw new Error('expected a confirm outcome');
+      }
+      expect(target.preview.destructive).toBe(false);
+      expect(target.preview.commands.join(' ')).toContain(`git reset --${mode}`);
+    }
+  });
+
+  test('a reset to an id that is not a commit is refused at preview, before any sheet', async () => {
+    const harness = await makeHarness(join(root, 'fixture-missing'));
+    const before = await captureState(harness.repoPath);
+    await expectRefusal(
+      harness.gateway.execute(
+        harness.repo,
+        { kind: 'reset', mode: 'soft', target: 'f'.repeat(40) },
+        undefined,
+      ),
+      RefusedOperation,
+      'is not a commit in this repository',
+    );
+    expect(changedAspects(before, await captureState(harness.repoPath))).toEqual([]);
+  });
+
   test('a token works once', async () => {
     const harness = await destructiveSetup();
     const descriptor = { kind: 'discard-paths', paths: ['long.txt'] } as const;

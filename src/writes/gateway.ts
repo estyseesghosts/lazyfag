@@ -1,7 +1,7 @@
 /**
  * The write gateway. Every repository change goes through here: it checks the
  * repository is writable, takes the per-repository lock, asks for a
- * confirmation token for destructive operations, journals the operation
+ * confirmation token for destructive operations and resets, journals the operation
  * before running it, and completes the journal entry afterwards. Undo is a
  * journaled operation too.
  */
@@ -15,7 +15,7 @@ import type {
   JournalStore,
 } from '../storage/journal.ts';
 import { type GitTarget, requireSuccess, runGitRead, runGitWrite } from '../vcs/exec.ts';
-import { isDestructive, type OperationDescriptor } from './descriptors.ts';
+import { type OperationDescriptor, requiresConfirmation } from './descriptors.ts';
 import { ConfirmationTokens, KeyedMutex } from './guards.ts';
 import {
   applyOperation,
@@ -125,7 +125,7 @@ export class WriteGateway {
     return this.locks.run(repo.commonDir, async () => {
       const session = newSession(target);
       const snapshot = await readSnapshot(session.runner);
-      if (isDestructive(descriptor)) {
+      if (requiresConfirmation(descriptor)) {
         const fingerprint = fingerprintOf(repo.id, descriptor, snapshot);
         if (confirmation === undefined) {
           const preview = await previewOperation(session.runner, descriptor, snapshot);

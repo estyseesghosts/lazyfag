@@ -161,7 +161,7 @@ describe('mutating routes', () => {
     const response = await handleRequest(
       post(
         '/api/repos/alpha-git/operations',
-        { operation: { kind: 'reset', mode: 'hard', target: 'abcdef12' } },
+        { operation: { kind: 'discard-paths', paths: ['fresh.txt'] } },
         { 'x-csrf-token': setup.token },
       ),
       state,

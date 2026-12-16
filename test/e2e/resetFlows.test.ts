@@ -1,6 +1,7 @@
 /**
- * Headless browser flows for reset from the log inspector: soft and mixed run
- * with Undo, hard asks first behind the destructive sheet, and one refusal.
+ * Headless browser flows for reset from the log inspector: every mode asks
+ * first, soft and mixed on the standard sheet, hard behind the destructive
+ * sheet, and one refusal.
  * Each flow reads HEAD, the index and the working tree with git afterwards.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
@@ -31,6 +32,15 @@ describe('reset flows from the log inspector', () => {
     return (await buildWriteFixture(server.reposRoot)).repo;
   }
 
+  /** Waits for the reset sheet, checks it names the exact command and is not red, then confirms. */
+  async function confirmReset(page: Page, mode: string, target: string): Promise<void> {
+    await page.waitForSelector('dialog.sheet-dialog[open]');
+    const sheet = page.locator('dialog.sheet-dialog[open]');
+    expect(await sheet.textContent()).toContain(`git reset --${mode} ${target}`);
+    expect(await sheet.getAttribute('class')).not.toContain('is-destructive');
+    await page.locator('dialog.sheet-dialog[open] button[value="confirm"]').click();
+  }
+
   async function openPage(path: string): Promise<{ page: Page; close: () => Promise<void> }> {
     const context = await browser.newContext({ colorScheme: 'dark' });
     const page = await context.newPage();
@@ -40,7 +50,7 @@ describe('reset flows from the log inspector', () => {
   }
 
   test(
-    'soft: g focuses the reset buttons, Enter moves HEAD back and keeps the changes staged; Undo restores HEAD',
+    'soft: g focuses the reset buttons, Enter opens the sheet, confirm moves HEAD back and keeps the changes staged; Undo restores HEAD',
     async () => {
       const repo = await freshRepository();
       const target = (await git(repo, ['rev-parse', 'HEAD~2'])).trim();
@@ -53,6 +63,7 @@ describe('reset flows from the log inspector', () => {
           'soft',
         );
         await page.keyboard.press('Enter');
+        await confirmReset(page, 'soft', target);
         await waitForNotice(page, 'Reset soft to');
 
         expect((await git(repo, ['rev-parse', 'HEAD'])).trim()).toBe(target);
@@ -76,6 +87,7 @@ describe('reset flows from the log inspector', () => {
       const { page, close } = await openPage(`/repos/${REPO_ID}/log?commit=${target}`);
       try {
         await page.locator('button[data-write="reset"][data-mode="mixed"]').click();
+        await confirmReset(page, 'mixed', target);
         await waitForNotice(page, 'Reset mixed to');
 
         expect((await git(repo, ['rev-parse', 'HEAD'])).trim()).toBe(target);

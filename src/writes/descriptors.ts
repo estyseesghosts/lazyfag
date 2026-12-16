@@ -16,7 +16,7 @@ export class InvalidOperation extends Error {
 /** Which side of the index a hunk operation reads. */
 export type HunkSide = 'unstaged' | 'staged';
 
-/** Reset modes the matrix allows. Hard is destructive. */
+/** Reset modes the matrix allows. Hard is destructive; soft and mixed need a confirmation only. */
 export type ResetMode = 'soft' | 'mixed' | 'hard';
 
 /** Every write the git gateway understands, as a discriminated union. */
@@ -73,7 +73,10 @@ export const MAX_PATHS = 500;
 /** Most hunk ids one request may name. */
 export const MAX_HUNKS = 500;
 
-/** True for the operations the matrix marks destructive: they need a confirmation token. */
+/**
+ * True for the operations the matrix marks destructive. They get the red destructive sheet.
+ * Every reset is a different case: see requiresConfirmation.
+ */
 export function isDestructive(descriptor: OperationDescriptor): boolean {
   switch (descriptor.kind) {
     case 'discard-paths':
@@ -86,6 +89,15 @@ export function isDestructive(descriptor: OperationDescriptor): boolean {
     default:
       return false;
   }
+}
+
+/**
+ * True for the operations that need a confirmation token before they run:
+ * every reset (soft and mixed use the standard sheet, hard the destructive one)
+ * and every destructive operation.
+ */
+export function requiresConfirmation(descriptor: OperationDescriptor): boolean {
+  return descriptor.kind === 'reset' || isDestructive(descriptor);
 }
 
 /** Accepts a repository-relative path. Rejects absolute paths, parent segments and control characters. */
