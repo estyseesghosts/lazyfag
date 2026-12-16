@@ -63,6 +63,8 @@ describe('git views on a fixture repository', () => {
     );
     expect(first.entries.map((entry) => entry.subject)).toEqual(['third', 'second']);
     expect(first.entries.map((entry) => entry.mine)).toEqual([false, true]);
+    // Git keeps no conflicts in commits, so the flag is always false there.
+    expect(first.entries.every((entry) => !entry.conflict)).toBe(true);
     expect(first.hasMore).toBe(true);
     const second = await readGitLog(
       gitTarget(),
@@ -191,6 +193,46 @@ describe('jj views on a fixture repository', () => {
     const mine = page.entries.filter((entry) => entry.authorEmail === ME.email);
     expect(mine.every((entry) => entry.mine)).toBe(true);
     expect(page.entries.some((entry) => entry.authorEmail === OTHER.email)).toBe(false);
+  });
+
+  test('a change left conflicted by a rebase is flagged in the log, and so is the working copy above it', async () => {
+    const repo = join(root, 'conflicted-jj');
+    const env = { ...process.env, JJ_USER: ME.name, JJ_EMAIL: ME.email, JJ_EDITOR: 'false' };
+    const jj = async (args: string[], cwd: string): Promise<void> => {
+      const proc = Bun.spawn({
+        cmd: ['jj', '--no-pager', '--color=never', ...args],
+        cwd,
+        env,
+        stdout: 'ignore',
+        stderr: 'pipe',
+      });
+      const [code, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+      if (code !== 0) {
+        throw new Error(`jj ${args.join(' ')} failed: ${stderr}`);
+      }
+    };
+    const change = async (file: string, content: string, message: string): Promise<void> => {
+      await writeFile(join(repo, file), content);
+      await jj(['commit', '-m', message], repo);
+    };
+    await run(['jj', '--config', 'git.colocate=false', 'git', 'init', repo], root);
+    await change('a.txt', 'base\n', 'base');
+    await change('a.txt', 'left\n', 'left');
+    await jj(['new', 'description(substring:"base")', '-m', 'right'], repo);
+    await writeFile(join(repo, 'a.txt'), 'right\n');
+    await jj(
+      ['rebase', '-r', 'description(substring:"left")', '-o', 'description(substring:"right")'],
+      repo,
+    );
+    await jj(['new', 'description(substring:"left")'], repo);
+    const page = await readJjLog(
+      repo,
+      { offset: 0, limit: 10, isMine },
+      { signal: new AbortController().signal },
+    );
+    const flagged = page.entries.filter((entry) => entry.conflict).map((entry) => entry.subject);
+    // The working copy sits on the conflicted change, so its tree inherits the conflict and is flagged too.
+    expect(flagged).toEqual(['', 'left']);
   });
 
   test('status names the working copy change and an empty working copy has no changes', async () => {

@@ -131,8 +131,8 @@ function statusView(load: ViewLoad<StatusView>): RawHtml {
 
 /**
  * One log row, five columns as design 4.4 lays them out. The author keeps the real name and gets a
- * quiet "you" marker for the owner's own commits. Unpushed is a muted word after the id, so the
- * commit column carries the state without a separate flags column.
+ * quiet "you" marker for the owner's own commits. Unpushed and conflict are muted words after the id,
+ * so the commit column carries the state without a separate flags column.
  */
 function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): RawHtml {
   const selected = entry.id === model.selected;
@@ -145,7 +145,7 @@ function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): Ra
     <td class="graph-cell">${graphSvg(entry.graph)}</td>
     <td class="subject"><a data-list-item href="${href}"${selected ? raw(' aria-current="true"') : ''}>${entry.subject}</a>${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
     <td>${entry.authorName}${entry.mine ? html` <span class="muted">you</span>` : ''}</td>
-    <td class="mono">${entry.changeId ?? entry.shortId}${entry.unpushed ? html` <span class="muted">not pushed</span>` : ''}</td>
+    <td class="mono">${entry.changeId ?? entry.shortId}${entry.unpushed ? html` <span class="muted">not pushed</span>` : ''}${entry.conflict ? html` <span class="muted">conflict</span>` : ''}</td>
     <td>${formatAge(entry.timeUnix, nowMs)}</td>
   </tr>`;
 }

@@ -260,6 +260,7 @@ export async function readGitLog(
     refs: [...commit.decorations],
     parents: [...commit.parents],
     unpushed: unpushed.has(commit.id),
+    conflict: false,
     graph: rows[index] ?? { column: 0, width: 1, segments: [] },
   }));
   return {

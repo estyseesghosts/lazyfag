@@ -38,6 +38,7 @@ const LOG_TEMPLATE = `${[
   'author.email()',
   'author.timestamp().format("%s")',
   'description.first_line()',
+  'conflict',
 ].join(' ++ "\\x1f" ++ ')} ++ "\\x1e"`;
 
 /** One commit as jj printed it, before graph layout. */
@@ -51,6 +52,7 @@ export interface RawJjCommit {
   readonly authorEmail: string;
   readonly timeUnix: number;
   readonly subject: string;
+  readonly conflict: boolean;
 }
 
 /** Parses the output of LOG_TEMPLATE. Records with the wrong field count are skipped. */
@@ -58,7 +60,7 @@ export function parseJjLogRecords(text: string): RawJjCommit[] {
   const commits: RawJjCommit[] = [];
   for (const record of text.split('\x1e')) {
     const fields = record.replace(/^\n+/, '').split('\x1f');
-    if (fields.length !== 9) {
+    if (fields.length !== 10) {
       continue;
     }
     const [
@@ -71,6 +73,7 @@ export function parseJjLogRecords(text: string): RawJjCommit[] {
       email = '',
       time = '',
       subject = '',
+      conflict = '',
     ] = fields;
     if (ROOT_COMMIT.test(id)) {
       continue;
@@ -86,6 +89,7 @@ export function parseJjLogRecords(text: string): RawJjCommit[] {
       authorEmail: email,
       timeUnix: Number(time),
       subject,
+      conflict: conflict === 'true',
     });
   }
   return commits;
@@ -236,6 +240,7 @@ export async function readJjLog(
     refs: [...commit.bookmarks],
     parents: [...commit.parents],
     unpushed: unpushed.has(commit.id),
+    conflict: commit.conflict,
     graph: rows[index] ?? { column: 0, width: 1, segments: [] },
   }));
   return {

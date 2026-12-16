@@ -174,9 +174,18 @@ describe('name-status listings', () => {
 
 describe('jj records', () => {
   test('drops the virtual root and reads the change id, bookmarks and parents', () => {
-    const root = ['0'.repeat(40), '000000000000', 'zzzzzzzzzzzz', '', '', '', '', '0', ''].join(
-      '\x1f',
-    );
+    const root = [
+      '0'.repeat(40),
+      '000000000000',
+      'zzzzzzzzzzzz',
+      '',
+      '',
+      '',
+      '',
+      '0',
+      '',
+      'false',
+    ].join('\x1f');
     const head = [
       'abcdef0123456789abcdef0123456789abcdef01',
       'abcdef012345',
@@ -187,12 +196,46 @@ describe('jj records', () => {
       'ada@example.com',
       '1797379527',
       'the subject',
+      'false',
     ].join('\x1f');
     const commits = parseJjLogRecords(`${head}\x1e${root}\x1e`);
     expect(commits.length).toBe(1);
     expect(commits[0]?.changeId).toBe('kkkkllllmmmm');
     expect(commits[0]?.bookmarks).toEqual(['main', 'feature']);
     expect(commits[0]?.parents).toEqual(['1111111111111111111111111111111111111111']);
+  });
+
+  test('reads the conflict flag from the last field of each record', () => {
+    const record = (flag: string): string =>
+      [
+        'abcdef0123456789abcdef0123456789abcdef01',
+        'abcdef012345',
+        'kkkkllllmmmm',
+        '',
+        '',
+        'Ada',
+        'ada@example.com',
+        '1797379527',
+        'the subject',
+        flag,
+      ].join('\x1f');
+    const commits = parseJjLogRecords(`${record('true')}\x1e${record('false')}\x1e`);
+    expect(commits.map((commit) => commit.conflict)).toEqual([true, false]);
+  });
+
+  test('a record without the conflict field is skipped, not read as clean', () => {
+    const short = [
+      'abcdef0123456789abcdef0123456789abcdef01',
+      'abcdef012345',
+      'kkkkllllmmmm',
+      '',
+      '',
+      'Ada',
+      'ada@example.com',
+      '1797379527',
+      'the subject',
+    ].join('\x1f');
+    expect(parseJjLogRecords(`${short}\x1e`)).toEqual([]);
   });
 
   test('marks remote bookmarks and drops the git export remote', () => {

@@ -69,6 +69,8 @@ export interface LogEntry {
   readonly parents: readonly string[];
   /** True when no remote-tracking ref contains this commit. Always false when the repository has no remotes. */
   readonly unpushed: boolean;
+  /** True when the commit's tree holds unresolved conflicts. Always false for git, which keeps no conflicts in commits. */
+  readonly conflict: boolean;
   readonly graph: GraphRow;
 }
 
