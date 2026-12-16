@@ -197,10 +197,34 @@ regenerates the document, and a test fails when it is stale.
 Every change to a git repository goes through the gateway in
 `src/writes/gateway.ts`. A request names an operation descriptor, such as
 `stage-hunks` with a path and hunk ids, and the server checks that descriptor
-against the repository's current state before anything runs. The gateway
-refuses bare and colocated repositories and jj repositories, because jj writes
-arrive in M5. Writes to one repository run one at a time, through a lock keyed
-by repository, so a second request waits for the first.
+against the repository's current state before anything runs. Writes to one
+repository run one at a time, through a lock keyed by repository, so a second
+request waits for the first.
+
+Git writes are refused in every jj repository, and a colocated repository
+counts as a jj repository. jj is the only writer there, because git and jj both
+move HEAD and the index, and a git write would leave jj's view stale. A refused
+git write names the reason in the notice, and the notice points to the jj
+operations. Plain git repositories without jj metadata take the git operations
+as before.
+
+jj operations are descriptors of their own, in `src/writes/jjDescriptors.ts`.
+Each carries the operation id the browser saw, and the gateway refuses the run
+when `jj op log` has moved on. The argv is built in `src/writes/jjOperations.ts`
+and always starts with `jj --no-pager --color=never -R <workspace>`. The
+process gateway allows only the subcommands and forms the operations use, and
+refuses `--ignore-immutable`, `--config`, editors, interactive flags and any
+`--allow-*` option. Rebase, abandon, bookmark delete, workspace forget and op
+restore take a confirmation token, and so does a git reset of any mode. Before
+and after each run the gateway reads the operation id, and it reads
+`conflicts()` after a rewrite. Both ids and any new conflicts go into the
+journal entry. Undo runs `jj op restore` to the entry's before operation, and it
+is refused when the operation log no longer ends at the entry's after
+operation.
+
+Reads of a colocated or jj repository pass `--ignore-working-copy`, so they
+never snapshot. A write snapshots first with `jj status`, so the operation it
+checks and the operation it records both include the current working copy.
 
 Destructive operations take two requests. Discard of files or hunks, a hard
 reset, a branch delete and a stash drop are the operations the matrix marks
