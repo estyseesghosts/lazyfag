@@ -1,0 +1,1527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lazyfag: Files, file view and History mockups (design addendum 2, proposal)</title>
+<style>
+/* Review chrome: neutral, not part of the design. */
+body {
+  background: #bdbdc4;
+  color: #1a1a1f;
+  font-family: system-ui, sans-serif;
+  margin: 0;
+}
+.review-head {
+  padding: 24px 32px 8px;
+}
+.review-head h1 {
+  font-size: 20px;
+  margin: 0 0 6px;
+}
+.review-head p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 72ch;
+}
+.screen-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+  padding: 28px 32px 0;
+}
+.stage {
+  padding: 12px 32px 20px;
+}
+.stage-dark {
+  background: #2a2a30;
+}
+.stage-light {
+  background: #e4e4ea;
+}
+.stage-label {
+  color: #9a9aa4;
+  font: 600 12px/16px system-ui, sans-serif;
+  margin: 0 0 8px;
+}
+.stage-light .stage-label {
+  color: #5a5a64;
+}
+
+/* ---------- Geist tokens: values copied from src/web/public/tokens.css ---------- */
+.geist-dark {
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --action-from: #ff5a8d;
+  --action-ink: #000;
+  --action-to: #ff447e;
+  --chosen-fill: #fff;
+  --chosen-ink: #000;
+  --content: #000;
+  --control-outline: #6a6a78;
+  --control-outline-hover: #a8a8b4;
+  --floating: #000;
+  --floating-outline: #8a8a98;
+  --focus: #ff4f86;
+  --focus-glow: 0 0 10px rgb(255 79 134 / 35%);
+  --frame: #0c0c10;
+  --frame-scan: rgb(255 255 255 / 3%);
+  --glow-action: 0 0 12px rgb(255 79 134 / 28%);
+  --glow-beam: 0 0 10px #ff4f86;
+  --glow-selection: 0 0 10px rgb(255 79 134 / 22%);
+  --hover-fill: #16161c;
+  --ink: #fff;
+  --ink-dim: #7c7c88;
+  --ink-disabled: #5a5a66;
+  --ink-muted: #a8a8b4;
+  --inspector: #000;
+  --link: #ff6f9c;
+  --selection-from: #ff4f86;
+  --selection-ink: #000;
+  --selection-to: #f23c7b;
+  --shadow-floating: 0 20px 50px #000;
+  --sidebar: #000;
+  --signal-failed: #ff4a3d;
+  --signal-failed-text: #ff4a3d;
+  --signal-paused: #ffc23d;
+  --signal-running: #45e0a8;
+  --signal-running-text: #45e0a8;
+  --structure: #34343e;
+  --unfocused-ink: #fff;
+  --unfocused-outline: #6a6a78;
+  --window-outline: #4a4a56;
+  --identity: #ff4f86;
+  --light-ring: none;
+  --scrim: rgb(0 0 0 / 60%);
+  color-scheme: dark;
+}
+.geist-light {
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --font-sans: "Geist", system-ui, sans-serif;
+  --action-from: #ff5a8d;
+  --action-hover-from: #ff6e98;
+  --action-hover-to: #ff5a8d;
+  --action-ink: #000;
+  --action-to: #ff447e;
+  --chosen-fill: #0a0a0e;
+  --chosen-ink: #fff;
+  --content: #fff;
+  --control-outline: #8a8a96;
+  --control-outline-hover: #55555f;
+  --floating: #fff;
+  --floating-outline: #55555f;
+  --focus: #e0336d;
+  --focus-glow: 0 0 0 2px #e0336d;
+  --frame: #f1f1f4;
+  --frame-scan: rgb(0 0 0 / 3.5%);
+  --glow-action: none;
+  --glow-beam: none;
+  --glow-selection: none;
+  --hover-fill: #ececf0;
+  --ink: #0a0a0e;
+  --ink-dim: #6e6e7a;
+  --ink-disabled: #a0a0aa;
+  --ink-muted: #55555f;
+  --inspector: #fff;
+  --link: #c21f5c;
+  --selection-from: #ff4f86;
+  --selection-ink: #000;
+  --selection-to: #f23c7b;
+  --shadow-floating: 0 12px 32px rgb(0 0 0 / 18%);
+  --sidebar: #fff;
+  --signal-failed: #f0402f;
+  --signal-failed-text: #c42618;
+  --signal-paused: #f2a516;
+  --signal-running: #1fbf85;
+  --signal-running-text: #0b7a57;
+  --structure: #d6d6de;
+  --unfocused-ink: #0a0a0e;
+  --unfocused-outline: #8a8a96;
+  --window-outline: #b4b4be;
+  --identity: #ff4f86;
+  --light-ring: 0 0 0 1.5px rgb(0 0 0 / 25%);
+  --scrim: rgb(0 0 0 / 35%);
+  color-scheme: light;
+}
+
+/* ---------- Window and frame (as in docs/design/mockups.html) ---------- */
+.win {
+  background: var(--content);
+  border: 1px solid var(--window-outline);
+  box-sizing: border-box;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  overflow: hidden;
+  position: relative;
+  width: 1040px;
+}
+.frame {
+  background-color: var(--frame);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 1px,
+    var(--frame-scan) 1px,
+    var(--frame-scan) 2px,
+    transparent 2px,
+    transparent 3px
+  );
+  border-bottom: 1px solid var(--structure);
+  flex: none;
+  position: relative;
+}
+.win.is-key .frame::before {
+  background: var(--identity);
+  box-shadow: var(--glow-beam);
+  content: "";
+  height: 2px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.title-row {
+  align-items: center;
+  display: flex;
+  font: 700 13px/18px var(--font-sans);
+  height: 32px;
+  padding: 0 12px;
+}
+.title-row .app {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.toolbar {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: 4px;
+  height: 36px;
+  padding: 4px 8px;
+}
+.spacer {
+  flex: 1;
+}
+.tool {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  color: var(--ink);
+  display: inline-flex;
+  font: 500 12px/16px var(--font-mono);
+  height: 28px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.tool.is-disabled {
+  color: var(--ink-disabled);
+}
+.tool-sep {
+  background: var(--structure);
+  height: 18px;
+  margin: 0 8px;
+  width: 1px;
+}
+.shortcut {
+  color: var(--ink-dim);
+  font: 400 11px/14px var(--font-mono);
+  margin-left: 6px;
+}
+.field {
+  align-items: center;
+  background: var(--content);
+  border: 1px solid var(--control-outline);
+  box-sizing: border-box;
+  color: var(--ink);
+  display: flex;
+  font: 400 13px/18px var(--font-mono);
+  height: 28px;
+  padding: 0 10px;
+}
+.field.is-placeholder {
+  color: var(--ink-dim);
+}
+.field.is-focused {
+  border-color: var(--focus);
+  box-shadow: var(--focus-glow);
+}
+.search-field {
+  width: 220px;
+}
+.seg {
+  border: 1px solid var(--control-outline);
+  box-sizing: border-box;
+  display: inline-flex;
+  height: 28px;
+}
+.seg-item {
+  align-items: center;
+  color: var(--ink);
+  display: inline-flex;
+  font: 500 12px/16px var(--font-mono);
+  height: 100%;
+  padding: 0 10px;
+}
+.seg-item.is-on {
+  background: var(--chosen-fill);
+  color: var(--chosen-ink);
+}
+.btn {
+  align-items: center;
+  background: transparent;
+  border: 1px solid var(--control-outline);
+  box-sizing: border-box;
+  color: var(--ink);
+  display: inline-flex;
+  font: 500 12px/16px var(--font-mono);
+  height: 28px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.btn-primary {
+  background-image: linear-gradient(to right, var(--action-from), var(--action-to));
+  border: 0;
+  box-shadow: var(--glow-action);
+  color: var(--action-ink);
+  font-weight: 700;
+}
+
+/* ---------- Body, source list and panes ---------- */
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.source {
+  background: var(--sidebar);
+  border-right: 1px solid var(--structure);
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 220px;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 4px 0;
+}
+.source-heading {
+  color: var(--ink-muted);
+  font: 600 12px/16px var(--font-sans);
+  margin: 0;
+  padding: 14px 12px 4px;
+}
+.source-heading.is-first {
+  padding-top: 4px;
+}
+.source-row {
+  align-items: center;
+  box-sizing: border-box;
+  color: var(--ink);
+  display: flex;
+  font: 400 13px/18px var(--font-sans);
+  gap: 8px;
+  height: 26px;
+  padding: 0 8px 0 10px;
+}
+.source-row.is-current {
+  box-shadow: inset 0 0 0 1px var(--unfocused-outline);
+  color: var(--unfocused-ink);
+  font-weight: 600;
+}
+.source-row.is-selected {
+  background-image: linear-gradient(to right, var(--selection-from), var(--selection-to));
+  box-shadow: var(--glow-selection);
+  color: var(--selection-ink);
+  font-weight: 600;
+}
+.source-item {
+  color: var(--ink-muted);
+  padding: 0 8px 0 10px;
+}
+.trail {
+  color: var(--ink-dim);
+  font: 400 11px/14px var(--font-mono);
+  margin-left: auto;
+}
+.pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.pane-header {
+  align-items: center;
+  border-bottom: 1px solid var(--structure);
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  font: 700 13px/18px var(--font-sans);
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+}
+.pane-header.is-focused {
+  box-shadow: inset 0 1px 0 var(--focus);
+}
+.pane-header .meta {
+  color: var(--ink-dim);
+  font: 400 11px/14px var(--font-mono);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.crumbs {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  min-width: 0;
+}
+.crumbs .sep {
+  color: var(--ink-dim);
+  font-weight: 400;
+  padding: 0 6px;
+}
+.crumbs .here {
+  font-weight: 700;
+}
+
+/* ---------- Tables: content-sized columns, wrapping subjects ---------- */
+.table {
+  border-collapse: collapse;
+  font: 400 13px/18px var(--font-sans);
+  width: 100%;
+}
+.table th {
+  background-color: var(--frame);
+  border-bottom: 1px solid var(--structure);
+  color: var(--ink-muted);
+  font: 500 11px/14px var(--font-mono);
+  height: 28px;
+  padding: 0 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+.table td {
+  padding: 4px 8px;
+  vertical-align: top;
+}
+.table tbody tr:hover td {
+  background: var(--hover-fill);
+}
+/* Fit columns take the width of their widest cell and never wrap or truncate. */
+.table .fit {
+  white-space: nowrap;
+  width: 1%;
+}
+/* Names may wrap at any character rather than truncate. */
+.table .name {
+  white-space: nowrap;
+  width: 1%;
+}
+/* The subject is the flexible column and wraps onto up to two lines. */
+.table .subject {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.table .is-num {
+  text-align: right;
+}
+.table .is-current td {
+  box-shadow: inset 0 0 0 1px var(--unfocused-outline);
+}
+.table .subject-line {
+  display: block;
+}
+.table .author {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  width: 14ch;
+}
+.mono {
+  font-family: var(--font-mono);
+}
+.mono-sm {
+  color: var(--ink-dim);
+  font: 400 11px/14px var(--font-mono);
+}
+.dim {
+  color: var(--ink-dim);
+}
+.muted {
+  color: var(--ink-muted);
+}
+.you {
+  color: var(--ink-dim);
+  font: 400 11px/14px var(--font-mono);
+  margin-left: 4px;
+}
+.dir {
+  font-weight: 600;
+}
+.badge {
+  border: 1px solid var(--structure);
+  box-sizing: border-box;
+  color: var(--ink-muted);
+  display: inline-flex;
+  font: 500 11px/14px var(--font-mono);
+  height: 16px;
+  padding: 0 5px;
+  align-items: center;
+  margin-left: 6px;
+}
+
+/* ---------- README: sanitized markdown subset, sans body, mono code ---------- */
+.readme {
+  border-top: 1px solid var(--structure);
+}
+.readme-body {
+  box-sizing: border-box;
+  color: var(--ink);
+  font: 400 13px/19px var(--font-sans);
+  padding: 14px 20px 18px;
+}
+.readme-body h1 {
+  font: 700 20px/24px var(--font-sans);
+  margin: 0 0 8px;
+}
+.readme-body h2 {
+  font: 600 15px/20px var(--font-sans);
+  margin: 14px 0 4px;
+}
+.readme-body p {
+  margin: 0 0 8px;
+  max-width: 78ch;
+}
+.readme-body ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.readme-body a {
+  color: var(--link);
+  text-decoration: none;
+}
+.readme-body code {
+  border: 1px solid var(--structure);
+  font: 400 12px/16px var(--font-mono);
+  padding: 0 4px;
+}
+.readme-body pre {
+  border: 1px solid var(--structure);
+  box-sizing: border-box;
+  font: 400 12px/18px var(--font-mono);
+  margin: 0 0 10px;
+  overflow: hidden;
+  padding: 8px 10px;
+  white-space: pre;
+}
+.readme-body .rule-note {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+/* ---------- File view: blame gutter and code ---------- */
+.blame td {
+  padding: 0 8px;
+  height: 18px;
+}
+.blame tr.is-group-start td {
+  border-top: 1px solid var(--structure);
+  padding-top: 4px;
+}
+.blame .line-no {
+  color: var(--ink-dim);
+  font: 400 12px/18px var(--font-mono);
+  text-align: right;
+  width: 1%;
+}
+.blame .code {
+  font: 400 12px/18px var(--font-mono);
+  white-space: pre;
+}
+.blame .blame-subject {
+  width: 30ch;
+}
+.blame .blame-sha {
+  color: var(--ink-muted);
+  font: 400 12px/18px var(--font-mono);
+}
+.blame .blame-meta {
+  font: 400 12px/18px var(--font-sans);
+  color: var(--ink);
+}
+.blame .blame-subject {
+  font: 400 12px/16px var(--font-sans);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.kw {
+  font-weight: 600;
+}
+.cm {
+  color: var(--ink-muted);
+}
+
+/* ---------- Status line ---------- */
+.status {
+  align-items: center;
+  background-color: var(--frame);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 1px,
+    var(--frame-scan) 1px,
+    var(--frame-scan) 2px,
+    transparent 2px,
+    transparent 3px
+  );
+  border-top: 1px solid var(--structure);
+  color: var(--ink-muted);
+  display: flex;
+  flex: none;
+  font: 400 11px/14px var(--font-mono);
+  height: 26px;
+}
+.status .seg-s {
+  padding: 0 10px;
+}
+.status .seg-right {
+  margin-left: auto;
+}
+
+/* ---------- History: filters, stat tiles, chart ---------- */
+.filter-row {
+  align-items: center;
+  border-bottom: 1px solid var(--structure);
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+.filter-label {
+  color: var(--ink-muted);
+  font: 500 12px/16px var(--font-sans);
+}
+.filter-row .grow {
+  flex: 1;
+  min-width: 200px;
+}
+.stats {
+  border-bottom: 1px solid var(--structure);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.stat {
+  border-right: 1px solid var(--structure);
+  padding: 10px 14px 12px;
+}
+.stat:last-child {
+  border-right: 0;
+}
+.stat-label {
+  color: var(--ink-muted);
+  font: 400 12px/16px var(--font-sans);
+}
+.stat-value {
+  font: 600 22px/28px var(--font-sans);
+  margin-top: 2px;
+}
+.stat-note {
+  color: var(--ink-dim);
+  font: 400 11px/14px var(--font-mono);
+}
+.chart-block {
+  border-bottom: 1px solid var(--structure);
+  padding: 10px 14px 12px;
+}
+.legend {
+  align-items: center;
+  color: var(--ink-muted);
+  display: flex;
+  font: 400 12px/16px var(--font-sans);
+  gap: 16px;
+  margin-bottom: 6px;
+}
+.legend span {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+.key-square {
+  box-sizing: border-box;
+  display: inline-block;
+  height: 8px;
+  width: 8px;
+}
+.key-you {
+  background: var(--ink);
+}
+.key-others {
+  background: var(--ink-dim);
+}
+.chart-svg {
+  display: block;
+  overflow: visible;
+}
+.chart-grid {
+  stroke: var(--structure);
+  stroke-width: 1;
+}
+.chart-tick {
+  fill: var(--ink-dim);
+  font: 400 11px var(--font-mono);
+}
+.chart-value {
+  fill: var(--ink);
+  font: 500 11px var(--font-mono);
+}
+.bar-yours {
+  fill: var(--ink);
+}
+.bar-others {
+  fill: var(--ink-dim);
+}
+.chart-note {
+  color: var(--ink-dim);
+  font: 400 11px/14px var(--font-mono);
+  margin-top: 6px;
+}
+.results-meta {
+  color: var(--ink-dim);
+  font: 400 11px/14px var(--font-mono);
+}
+.h-660 {
+  height: 660px;
+}
+.h-700 {
+  height: 700px;
+}
+.h-720 {
+  height: 720px;
+}
+.w-150 {
+  width: 150px;
+}
+.shortcut-end {
+  margin-left: auto;
+}
+.results-end {
+  margin-left: auto;
+}
+.h-780 {
+  height: 780px;
+}
+</style>
+</head>
+<body>
+<header class="review-head">
+  <h1>lazyfag: Files, file view and History (design addendum 2, proposal)</h1>
+  <p>Static mockups of the three new screens in Geist Dark and Light. Colours, type and sizes use the values in src/web/public/tokens.css. The sample commits, names and counts are invented. Nothing here is shipped or approved. Chart values are synthetic.</p>
+</header>
+
+<h2 class="screen-title">1. Files: folder listing at a revision, with README</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key h-780">
+  <div class="frame">
+    <div class="title-row">example-tool <span class="app">&nbsp;&mdash; Files</span></div>
+    <div class="toolbar">
+      <span class="tool">Revision: main &#9662;<span class="shortcut">@</span></span>
+      <span class="tool-sep"></span>
+      <span class="tool">Copy path<span class="shortcut">y</span></span>
+      <span class="spacer"></span>
+      <div class="field search-field is-placeholder">Filter files<span class="shortcut">/</span></div>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <p class="source-heading is-first">Repository</p>
+      <div class="source-row">Status</div>
+      <div class="source-row is-current">Files</div>
+      <div class="source-row">Log</div>
+      <div class="source-row">History</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <p class="source-heading">Branches</p>
+      <div class="source-row source-item">main</div>
+      <div class="source-row source-item">fix-blame</div>
+      <p class="source-heading">Remotes</p>
+      <div class="source-row source-item">origin</div>
+    </aside>
+    <div class="pane">
+      <div class="pane-header is-focused">
+        <span class="crumbs"><span class="here">example-tool</span><span class="sep">/</span></span>
+        <span class="meta">7 entries &middot; main 109ab9c</span>
+      </div>
+      <div class="pane-body">
+        <table class="table">
+          <thead>
+            <tr><th>Name</th><th>Last commit</th><th>Commit</th><th class="is-num">Age</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name dir">src/</td>
+              <td class="subject"><span class="subject-line">feat(log): flag conflicted commits in the log, and keep the subject wrapped when it runs long</span></td>
+              <td class="fit mono">7077232</td>
+              <td class="fit is-num mono-sm">1 d</td>
+            </tr>
+            <tr>
+              <td class="name dir">docs/</td>
+              <td class="subject"><span class="subject-line">docs(design): confirmation sheets only for destructive writes</span></td>
+              <td class="fit mono">ee39d80</td>
+              <td class="fit is-num mono-sm">3 d</td>
+            </tr>
+            <tr>
+              <td class="name dir">test/</td>
+              <td class="subject"><span class="subject-line">build: run the write safety suite in verify</span></td>
+              <td class="fit mono">133c043</td>
+              <td class="fit is-num mono-sm">4 d</td>
+            </tr>
+            <tr>
+              <td class="name">README.md</td>
+              <td class="subject"><span class="subject-line">docs(writes): colocated policy and the jj operations in the architecture</span></td>
+              <td class="fit mono">9029567</td>
+              <td class="fit is-num mono-sm">9 d</td>
+            </tr>
+            <tr>
+              <td class="name">package.json</td>
+              <td class="subject"><span class="subject-line">build: run the write safety suite in verify</span></td>
+              <td class="fit mono">133c043</td>
+              <td class="fit is-num mono-sm">4 d</td>
+            </tr>
+            <tr>
+              <td class="name">tsconfig.json</td>
+              <td class="subject"><span class="subject-line">chore: strict mode for test files, which the old config skipped</span></td>
+              <td class="fit mono">a4e02f1</td>
+              <td class="fit is-num mono-sm">6 w</td>
+            </tr>
+            <tr>
+              <td class="name">LICENSE</td>
+              <td class="subject"><span class="subject-line">Initial commit</span></td>
+              <td class="fit mono">0c7e3aa</td>
+              <td class="fit is-num mono-sm">7 mo</td>
+            </tr>
+          </tbody>
+        </table>
+        <section class="readme" aria-label="README.md">
+          <div class="pane-header">README.md <span class="meta">rendered &middot; 3.1 KB</span></div>
+          <div class="readme-body">
+            <h1>example-tool</h1>
+            <p>A small command line tool that keeps a repository's write history honest. It reads the journal and checks every change before it runs.</p>
+            <h2>Install</h2>
+            <pre>bun install
+bun run build</pre>
+            <h2>Usage</h2>
+            <ul>
+              <li>Run <code>example-tool init</code> to create the config file.</li>
+              <li>See the <a href="#">changelog</a> for what changed in each release.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg-s">7 entries</span>
+    <span class="seg-s">HEAD main 109ab9c</span>
+    <span class="seg-s">git</span>
+    <span class="seg-s seg-right">read only</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key h-780">
+  <div class="frame">
+    <div class="title-row">example-tool <span class="app">&nbsp;&mdash; Files</span></div>
+    <div class="toolbar">
+      <span class="tool">Revision: main &#9662;<span class="shortcut">@</span></span>
+      <span class="tool-sep"></span>
+      <span class="tool">Copy path<span class="shortcut">y</span></span>
+      <span class="spacer"></span>
+      <div class="field search-field is-placeholder">Filter files<span class="shortcut">/</span></div>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <p class="source-heading is-first">Repository</p>
+      <div class="source-row">Status</div>
+      <div class="source-row is-current">Files</div>
+      <div class="source-row">Log</div>
+      <div class="source-row">History</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <p class="source-heading">Branches</p>
+      <div class="source-row source-item">main</div>
+      <div class="source-row source-item">fix-blame</div>
+      <p class="source-heading">Remotes</p>
+      <div class="source-row source-item">origin</div>
+    </aside>
+    <div class="pane">
+      <div class="pane-header is-focused">
+        <span class="crumbs"><span class="here">example-tool</span><span class="sep">/</span></span>
+        <span class="meta">7 entries &middot; main 109ab9c</span>
+      </div>
+      <div class="pane-body">
+        <table class="table">
+          <thead>
+            <tr><th>Name</th><th>Last commit</th><th>Commit</th><th class="is-num">Age</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="name dir">src/</td>
+              <td class="subject"><span class="subject-line">feat(log): flag conflicted commits in the log, and keep the subject wrapped when it runs long</span></td>
+              <td class="fit mono">7077232</td>
+              <td class="fit is-num mono-sm">1 d</td>
+            </tr>
+            <tr>
+              <td class="name dir">docs/</td>
+              <td class="subject"><span class="subject-line">docs(design): confirmation sheets only for destructive writes</span></td>
+              <td class="fit mono">ee39d80</td>
+              <td class="fit is-num mono-sm">3 d</td>
+            </tr>
+            <tr>
+              <td class="name dir">test/</td>
+              <td class="subject"><span class="subject-line">build: run the write safety suite in verify</span></td>
+              <td class="fit mono">133c043</td>
+              <td class="fit is-num mono-sm">4 d</td>
+            </tr>
+            <tr>
+              <td class="name">README.md</td>
+              <td class="subject"><span class="subject-line">docs(writes): colocated policy and the jj operations in the architecture</span></td>
+              <td class="fit mono">9029567</td>
+              <td class="fit is-num mono-sm">9 d</td>
+            </tr>
+            <tr>
+              <td class="name">package.json</td>
+              <td class="subject"><span class="subject-line">build: run the write safety suite in verify</span></td>
+              <td class="fit mono">133c043</td>
+              <td class="fit is-num mono-sm">4 d</td>
+            </tr>
+            <tr>
+              <td class="name">tsconfig.json</td>
+              <td class="subject"><span class="subject-line">chore: strict mode for test files, which the old config skipped</span></td>
+              <td class="fit mono">a4e02f1</td>
+              <td class="fit is-num mono-sm">6 w</td>
+            </tr>
+            <tr>
+              <td class="name">LICENSE</td>
+              <td class="subject"><span class="subject-line">Initial commit</span></td>
+              <td class="fit mono">0c7e3aa</td>
+              <td class="fit is-num mono-sm">7 mo</td>
+            </tr>
+          </tbody>
+        </table>
+        <section class="readme" aria-label="README.md">
+          <div class="pane-header">README.md <span class="meta">rendered &middot; 3.1 KB</span></div>
+          <div class="readme-body">
+            <h1>example-tool</h1>
+            <p>A small command line tool that keeps a repository's write history honest. It reads the journal and checks every change before it runs.</p>
+            <h2>Install</h2>
+            <pre>bun install
+bun run build</pre>
+            <h2>Usage</h2>
+            <ul>
+              <li>Run <code>example-tool init</code> to create the config file.</li>
+              <li>See the <a href="#">changelog</a> for what changed in each release.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg-s">7 entries</span>
+    <span class="seg-s">HEAD main 109ab9c</span>
+    <span class="seg-s">git</span>
+    <span class="seg-s seg-right">read only</span>
+  </footer>
+</section>
+</div></div>
+
+<h2 class="screen-title">2. File view: markdown.ts with blame on</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key h-660">
+  <div class="frame">
+    <div class="title-row">markdown.ts <span class="app">&nbsp;&mdash; example-tool</span></div>
+    <div class="toolbar">
+      <div class="seg">
+        <span class="seg-item">Code</span>
+        <span class="seg-item is-on">Blame</span>
+      </div>
+      <span class="tool-sep"></span>
+      <span class="tool">Raw<span class="shortcut">o</span></span>
+      <span class="tool">History of file</span>
+      <span class="tool">Copy path<span class="shortcut">y</span></span>
+      <span class="spacer"></span>
+      <span class="tool">Blame ignores whitespace: off</span>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <p class="source-heading is-first">Repository</p>
+      <div class="source-row is-current">Status</div>
+      <div class="source-row">Files</div>
+      <div class="source-row">Log</div>
+      <div class="source-row">History</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <p class="source-heading">Branches</p>
+      <div class="source-row source-item">main</div>
+      <div class="source-row source-item">fix-blame</div>
+    </aside>
+    <div class="pane">
+      <div class="pane-header is-focused">
+        <span class="crumbs">
+          <span>example-tool</span><span class="sep">/</span><span>src</span><span class="sep">/</span><span>render</span><span class="sep">/</span><span class="here">markdown.ts</span>
+        </span>
+        <span class="meta">248 lines &middot; at main 109ab9c</span>
+      </div>
+      <div class="pane-body">
+        <table class="table blame">
+          <thead>
+            <tr><th>Commit</th><th>Author</th><th>Age</th><th>Subject</th><th class="is-num">Line</th><th>Code</th></tr>
+          </thead>
+          <tbody>
+            <tr class="is-group-start"><td class="fit blame-sha" rowspan="4">8e21b07</td><td class="author blame-meta" rowspan="4">terezi<span class="you">you</span></td><td class="fit blame-meta" rowspan="4">9 d</td><td class="blame-subject" rowspan="4">feat(render): sanitize markdown, keep raw HTML escaped</td><td class="line-no">1</td><td class="code"><span class="cm">/** Markdown rendering. The sanitizer runs last. */</span></td></tr>
+            <tr><td class="line-no">2</td><td class="code"><span class="kw">const</span> ALLOWED_TAGS = new Set(['a', 'code', 'em', 'li', 'p']);</td></tr>
+            <tr><td class="line-no">3</td><td class="code"></td></tr>
+            <tr><td class="line-no">4</td><td class="code"><span class="kw">export function</span> renderMarkdown(source: string): string {</td></tr>
+            <tr class="is-group-start"><td class="fit blame-sha" rowspan="3">c4d1e90</td><td class="author blame-meta" rowspan="3">jordan</td><td class="fit blame-meta" rowspan="3">3 w</td><td class="blame-subject" rowspan="3">refactor: resolve links in their own function, so the scheme check can be tested without a parser</td><td class="line-no">5</td><td class="code">  <span class="kw">const</span> html = parse(source);</td></tr>
+            <tr><td class="line-no">6</td><td class="code">  <span class="kw">return</span> sanitize(html);</td></tr>
+            <tr><td class="line-no">7</td><td class="code">}</td></tr>
+            <tr class="is-group-start"><td class="fit blame-sha" rowspan="3">109ab9c</td><td class="author blame-meta" rowspan="3">terezi<span class="you">you</span></td><td class="fit blame-meta" rowspan="3">1 d</td><td class="blame-subject" rowspan="3">feat(log): flag conflicted commits in the log</td><td class="line-no">8</td><td class="code"></td></tr>
+            <tr><td class="line-no">9</td><td class="code"><span class="kw">function</span> safeHref(raw: string): string | null {</td></tr>
+            <tr><td class="line-no">10</td><td class="code">  <span class="kw">return</span> /^(https?:|mailto:|\/|#)/.test(raw) ? raw : null;</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg-s">248 lines &middot; UTF-8</span>
+    <span class="seg-s">blame: 3 commits shown</span>
+    <span class="seg-s seg-right">HEAD 109ab9c</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key h-660">
+  <div class="frame">
+    <div class="title-row">markdown.ts <span class="app">&nbsp;&mdash; example-tool</span></div>
+    <div class="toolbar">
+      <div class="seg">
+        <span class="seg-item">Code</span>
+        <span class="seg-item is-on">Blame</span>
+      </div>
+      <span class="tool-sep"></span>
+      <span class="tool">Raw<span class="shortcut">o</span></span>
+      <span class="tool">History of file</span>
+      <span class="tool">Copy path<span class="shortcut">y</span></span>
+      <span class="spacer"></span>
+      <span class="tool">Blame ignores whitespace: off</span>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <p class="source-heading is-first">Repository</p>
+      <div class="source-row is-current">Status</div>
+      <div class="source-row">Files</div>
+      <div class="source-row">Log</div>
+      <div class="source-row">History</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <p class="source-heading">Branches</p>
+      <div class="source-row source-item">main</div>
+      <div class="source-row source-item">fix-blame</div>
+    </aside>
+    <div class="pane">
+      <div class="pane-header is-focused">
+        <span class="crumbs">
+          <span>example-tool</span><span class="sep">/</span><span>src</span><span class="sep">/</span><span>render</span><span class="sep">/</span><span class="here">markdown.ts</span>
+        </span>
+        <span class="meta">248 lines &middot; at main 109ab9c</span>
+      </div>
+      <div class="pane-body">
+        <table class="table blame">
+          <thead>
+            <tr><th>Commit</th><th>Author</th><th>Age</th><th>Subject</th><th class="is-num">Line</th><th>Code</th></tr>
+          </thead>
+          <tbody>
+            <tr class="is-group-start"><td class="fit blame-sha" rowspan="4">8e21b07</td><td class="author blame-meta" rowspan="4">terezi<span class="you">you</span></td><td class="fit blame-meta" rowspan="4">9 d</td><td class="blame-subject" rowspan="4">feat(render): sanitize markdown, keep raw HTML escaped</td><td class="line-no">1</td><td class="code"><span class="cm">/** Markdown rendering. The sanitizer runs last. */</span></td></tr>
+            <tr><td class="line-no">2</td><td class="code"><span class="kw">const</span> ALLOWED_TAGS = new Set(['a', 'code', 'em', 'li', 'p']);</td></tr>
+            <tr><td class="line-no">3</td><td class="code"></td></tr>
+            <tr><td class="line-no">4</td><td class="code"><span class="kw">export function</span> renderMarkdown(source: string): string {</td></tr>
+            <tr class="is-group-start"><td class="fit blame-sha" rowspan="3">c4d1e90</td><td class="author blame-meta" rowspan="3">jordan</td><td class="fit blame-meta" rowspan="3">3 w</td><td class="blame-subject" rowspan="3">refactor: resolve links in their own function, so the scheme check can be tested without a parser</td><td class="line-no">5</td><td class="code">  <span class="kw">const</span> html = parse(source);</td></tr>
+            <tr><td class="line-no">6</td><td class="code">  <span class="kw">return</span> sanitize(html);</td></tr>
+            <tr><td class="line-no">7</td><td class="code">}</td></tr>
+            <tr class="is-group-start"><td class="fit blame-sha" rowspan="3">109ab9c</td><td class="author blame-meta" rowspan="3">terezi<span class="you">you</span></td><td class="fit blame-meta" rowspan="3">1 d</td><td class="blame-subject" rowspan="3">feat(log): flag conflicted commits in the log</td><td class="line-no">8</td><td class="code"></td></tr>
+            <tr><td class="line-no">9</td><td class="code"><span class="kw">function</span> safeHref(raw: string): string | null {</td></tr>
+            <tr><td class="line-no">10</td><td class="code">  <span class="kw">return</span> /^(https?:|mailto:|\/|#)/.test(raw) ? raw : null;</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg-s">248 lines &middot; UTF-8</span>
+    <span class="seg-s">blame: 3 commits shown</span>
+    <span class="seg-s seg-right">HEAD 109ab9c</span>
+  </footer>
+</section>
+</div></div>
+
+<h2 class="screen-title">3. History overview: the whole history, summarised and filtered</h2>
+<div class="stage stage-dark"><p class="stage-label">Geist Dark</p><div class="geist-dark">
+<section class="win is-key h-720">
+  <div class="frame">
+    <div class="title-row">History <span class="app">&nbsp;&mdash; example-tool</span></div>
+    <div class="toolbar">
+      <div class="seg">
+        <span class="seg-item is-on">Chart</span>
+        <span class="seg-item">Table</span>
+      </div>
+      <span class="tool-sep"></span>
+      <span class="tool">Open in Log<span class="shortcut">Enter</span></span>
+      <span class="spacer"></span>
+      <span class="tool">Ref: main &#9662;</span>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <p class="source-heading is-first">Repository</p>
+      <div class="source-row">Status</div>
+      <div class="source-row">Files</div>
+      <div class="source-row">Log</div>
+      <div class="source-row is-current">History</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <p class="source-heading">Branches</p>
+      <div class="source-row source-item">main</div>
+      <div class="source-row source-item">fix-blame</div>
+    </aside>
+    <div class="pane">
+      <div class="filter-row">
+        <span class="filter-label">Author</span>
+        <div class="seg">
+          <span class="seg-item is-on">All</span>
+          <span class="seg-item">Mine</span>
+          <span class="seg-item">Others</span>
+        </div>
+        <div class="field w-150">src/render<span class="shortcut shortcut-end">path</span></div>
+        <span class="tool">Last 52 weeks &#9662;<span class="shortcut">t</span></span>
+        <div class="field grow is-placeholder">Search subject, body or author<span class="shortcut shortcut-end">/</span></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="stat-label">Commits, last 52 weeks</div><div class="stat-value">1,103</div><div class="stat-note">all branches listed in Ref</div></div>
+        <div class="stat"><div class="stat-label">Yours</div><div class="stat-value">169</div><div class="stat-note">by your email, incl. noreply</div></div>
+        <div class="stat"><div class="stat-label">Others</div><div class="stat-value">934</div><div class="stat-note">everyone else who committed</div></div>
+        <div class="stat"><div class="stat-label">Busiest week</div><div class="stat-value">38</div><div class="stat-note">week of Sep 14</div></div>
+      </div>
+      <div class="chart-block">
+        <div class="legend">
+          <span><i class="key-square key-you"></i>You</span>
+          <span><i class="key-square key-others"></i>Others</span>
+          <span class="results-meta results-end">commits per week, stacked</span>
+        </div>
+        <svg class="chart-svg" viewBox="0 0 780 176" width="780" height="176" role="img" aria-label="Commits per week, last 52 weeks, yours and others">
+<line class="chart-grid" x1="36" x2="780" y1="154" y2="154"/>
+<text class="chart-tick" x="28" y="158" text-anchor="end">0</text>
+<line class="chart-grid" x1="36" x2="780" y1="126" y2="126"/>
+<text class="chart-tick" x="28" y="130" text-anchor="end">10</text>
+<line class="chart-grid" x1="36" x2="780" y1="98" y2="98"/>
+<text class="chart-tick" x="28" y="102" text-anchor="end">20</text>
+<line class="chart-grid" x1="36" x2="780" y1="70" y2="70"/>
+<text class="chart-tick" x="28" y="74" text-anchor="end">30</text>
+<line class="chart-grid" x1="36" x2="780" y1="42" y2="42"/>
+<text class="chart-tick" x="28" y="46" text-anchor="end">40</text>
+<line class="chart-grid" x1="36" x2="780" y1="14" y2="14"/>
+<text class="chart-tick" x="28" y="18" text-anchor="end">50</text>
+<path class="bar-others" d="M37.15384615384615,106.4 H49.15384615384615 V154 H37.15384615384615 Z"><title>Week 1: 17 by others</title></path>
+<path class="bar-yours" d="M37.15384615384615,104.4 V104.4 Q37.15384615384615,100.8 40.75384615384616,100.8 H45.553846153846145 Q49.15384615384615,100.8 49.15384615384615,104.4 V104.4 Z"><title>Week 1: 2 by you</title></path>
+<text class="chart-tick" x="37.15384615384615" y="170">Jan</text>
+<path class="bar-others" d="M51.46153846153846,109.19999999999999 H63.46153846153846 V154 H51.46153846153846 Z"><title>Week 2: 16 by others</title></path>
+<path class="bar-yours" d="M51.46153846153846,107.19999999999999 V93.6 Q51.46153846153846,89.6 55.46153846153846,89.6 H59.46153846153846 Q63.46153846153846,89.6 63.46153846153846,93.6 V107.19999999999999 Z"><title>Week 2: 7 by you</title></path>
+<path class="bar-others" d="M65.76923076923077,100.8 H77.76923076923077 V154 H65.76923076923077 Z"><title>Week 3: 19 by others</title></path>
+<path class="bar-yours" d="M65.76923076923077,98.8 V93.6 Q65.76923076923077,89.6 69.76923076923077,89.6 H73.76923076923077 Q77.76923076923077,89.6 77.76923076923077,93.6 V98.8 Z"><title>Week 3: 4 by you</title></path>
+<path class="bar-others" d="M80.0769230769231,89.6 H92.0769230769231 V154 H80.0769230769231 Z"><title>Week 4: 23 by others</title></path>
+<path class="bar-yours" d="M80.0769230769231,87.6 V76.80000000000001 Q80.0769230769231,72.80000000000001 84.0769230769231,72.80000000000001 H88.0769230769231 Q92.0769230769231,72.80000000000001 92.0769230769231,76.80000000000001 V87.6 Z"><title>Week 4: 6 by you</title></path>
+<path class="bar-others" d="M94.38461538461539,137.2 H106.38461538461539 V154 H94.38461538461539 Z"><title>Week 5: 6 by others</title></path>
+<path class="bar-yours" d="M94.38461538461539,135.2 V121.6 Q94.38461538461539,117.6 98.38461538461539,117.6 H102.38461538461539 Q106.38461538461539,117.6 106.38461538461539,121.6 V135.2 Z"><title>Week 5: 7 by you</title></path>
+<text class="chart-tick" x="94.38461538461539" y="170">Jan</text>
+<path class="bar-others" d="M108.69230769230771,128.8 H120.69230769230771 V154 H108.69230769230771 Z"><title>Week 6: 9 by others</title></path>
+<path class="bar-yours" d="M108.69230769230771,126.80000000000001 V126.80000000000001 Q108.69230769230771,126 109.49230769230772,126 H119.8923076923077 Q120.69230769230771,126 120.69230769230771,126.80000000000001 V126.80000000000001 Z"><title>Week 6: 1 by you</title></path>
+<path class="bar-others" d="M123.00000000000001,154 V85.2 Q123.00000000000001,81.2 127.00000000000001,81.2 H131 Q135,81.2 135,85.2 V154 Z"><title>Week 7: 26 by others</title></path>
+<path class="bar-others" d="M137.30769230769232,154 V124.4 Q137.30769230769232,120.4 141.30769230769232,120.4 H145.30769230769232 Q149.30769230769232,120.4 149.30769230769232,124.4 V154 Z"><title>Week 8: 12 by others</title></path>
+<path class="bar-others" d="M151.6153846153846,137.2 H163.6153846153846 V154 H151.6153846153846 Z"><title>Week 9: 6 by others</title></path>
+<path class="bar-yours" d="M151.6153846153846,135.2 V127.2 Q151.6153846153846,123.2 155.6153846153846,123.2 H159.6153846153846 Q163.6153846153846,123.2 163.6153846153846,127.2 V135.2 Z"><title>Week 9: 5 by you</title></path>
+<text class="chart-tick" x="151.6153846153846" y="170">Feb</text>
+<path class="bar-others" d="M165.92307692307693,86.8 H177.92307692307693 V154 H165.92307692307693 Z"><title>Week 10: 24 by others</title></path>
+<path class="bar-yours" d="M165.92307692307693,84.8 V74 Q165.92307692307693,70 169.92307692307693,70 H173.92307692307693 Q177.92307692307693,70 177.92307692307693,74 V84.8 Z"><title>Week 10: 6 by you</title></path>
+<path class="bar-others" d="M180.23076923076925,154 V102 Q180.23076923076925,98 184.23076923076925,98 H188.23076923076925 Q192.23076923076925,98 192.23076923076925,102 V154 Z"><title>Week 11: 20 by others</title></path>
+<path class="bar-others" d="M194.53846153846155,103.6 H206.53846153846155 V154 H194.53846153846155 Z"><title>Week 12: 18 by others</title></path>
+<path class="bar-yours" d="M194.53846153846155,101.6 V99.2 Q194.53846153846155,95.2 198.53846153846155,95.2 H202.53846153846155 Q206.53846153846155,95.2 206.53846153846155,99.2 V101.6 Z"><title>Week 12: 3 by you</title></path>
+<path class="bar-others" d="M208.84615384615387,131.6 H220.84615384615387 V154 H208.84615384615387 Z"><title>Week 13: 8 by others</title></path>
+<path class="bar-yours" d="M208.84615384615387,129.6 V118.8 Q208.84615384615387,114.8 212.84615384615387,114.8 H216.84615384615387 Q220.84615384615387,114.8 220.84615384615387,118.8 V129.6 Z"><title>Week 13: 6 by you</title></path>
+<text class="chart-tick" x="208.84615384615387" y="170">Mar</text>
+<path class="bar-others" d="M223.15384615384616,137.2 H235.15384615384616 V154 H223.15384615384616 Z"><title>Week 14: 6 by others</title></path>
+<path class="bar-yours" d="M223.15384615384616,135.2 V124.4 Q223.15384615384616,120.4 227.15384615384616,120.4 H231.15384615384616 Q235.15384615384616,120.4 235.15384615384616,124.4 V135.2 Z"><title>Week 14: 6 by you</title></path>
+<path class="bar-others" d="M237.46153846153848,154 V138.4 Q237.46153846153848,134.4 241.46153846153848,134.4 H245.46153846153848 Q249.46153846153848,134.4 249.46153846153848,138.4 V154 Z"><title>Week 15: 7 by others</title></path>
+<path class="bar-others" d="M251.76923076923077,98 H263.7692307692308 V154 H251.76923076923077 Z"><title>Week 16: 20 by others</title></path>
+<path class="bar-yours" d="M251.76923076923077,96 V88 Q251.76923076923077,84 255.76923076923077,84 H259.7692307692308 Q263.7692307692308,84 263.7692307692308,88 V96 Z"><title>Week 16: 5 by you</title></path>
+<path class="bar-others" d="M266.07692307692304,89.6 H278.07692307692304 V154 H266.07692307692304 Z"><title>Week 17: 23 by others</title></path>
+<path class="bar-yours" d="M266.07692307692304,87.6 V76.80000000000001 Q266.07692307692304,72.80000000000001 270.07692307692304,72.80000000000001 H274.07692307692304 Q278.07692307692304,72.80000000000001 278.07692307692304,76.80000000000001 V87.6 Z"><title>Week 17: 6 by you</title></path>
+<text class="chart-tick" x="266.07692307692304" y="170">Apr</text>
+<path class="bar-others" d="M280.3846153846154,92.4 H292.3846153846154 V154 H280.3846153846154 Z"><title>Week 18: 22 by others</title></path>
+<path class="bar-yours" d="M280.3846153846154,90.4 V82.39999999999999 Q280.3846153846154,78.39999999999999 284.3846153846154,78.39999999999999 H288.3846153846154 Q292.3846153846154,78.39999999999999 292.3846153846154,82.39999999999999 V90.4 Z"><title>Week 18: 5 by you</title></path>
+<path class="bar-others" d="M294.6923076923077,140 H306.6923076923077 V154 H294.6923076923077 Z"><title>Week 19: 5 by others</title></path>
+<path class="bar-yours" d="M294.6923076923077,138 V138 Q294.6923076923077,134.4 298.29230769230765,134.4 H303.0923076923077 Q306.6923076923077,134.4 306.6923076923077,138 V138 Z"><title>Week 19: 2 by you</title></path>
+<path class="bar-others" d="M309,134.4 H321 V154 H309 Z"><title>Week 20: 7 by others</title></path>
+<path class="bar-yours" d="M309,132.4 V124.4 Q309,120.4 313,120.4 H317 Q321,120.4 321,124.4 V132.4 Z"><title>Week 20: 5 by you</title></path>
+<path class="bar-others" d="M323.3076923076923,120.4 H335.3076923076923 V154 H323.3076923076923 Z"><title>Week 21: 12 by others</title></path>
+<path class="bar-yours" d="M323.3076923076923,118.4 V118.4 Q323.3076923076923,114.8 326.90769230769234,114.8 H331.7076923076923 Q335.3076923076923,114.8 335.3076923076923,118.4 V118.4 Z"><title>Week 21: 2 by you</title></path>
+<text class="chart-tick" x="323.3076923076923" y="170">May</text>
+<path class="bar-others" d="M337.6153846153846,95.2 H349.6153846153846 V154 H337.6153846153846 Z"><title>Week 22: 21 by others</title></path>
+<path class="bar-yours" d="M337.6153846153846,93.2 V93.2 Q337.6153846153846,89.6 341.2153846153846,89.6 H346.01538461538456 Q349.6153846153846,89.6 349.6153846153846,93.2 V93.2 Z"><title>Week 22: 2 by you</title></path>
+<path class="bar-others" d="M351.9230769230769,89.6 H363.9230769230769 V154 H351.9230769230769 Z"><title>Week 23: 23 by others</title></path>
+<path class="bar-yours" d="M351.9230769230769,87.6 V82.39999999999999 Q351.9230769230769,78.39999999999999 355.9230769230769,78.39999999999999 H359.9230769230769 Q363.9230769230769,78.39999999999999 363.9230769230769,82.39999999999999 V87.6 Z"><title>Week 23: 4 by you</title></path>
+<path class="bar-others" d="M366.2307692307692,131.6 H378.2307692307692 V154 H366.2307692307692 Z"><title>Week 24: 8 by others</title></path>
+<path class="bar-yours" d="M366.2307692307692,129.6 V127.2 Q366.2307692307692,123.2 370.2307692307692,123.2 H374.2307692307692 Q378.2307692307692,123.2 378.2307692307692,127.2 V129.6 Z"><title>Week 24: 3 by you</title></path>
+<path class="bar-others" d="M380.53846153846155,106.4 H392.53846153846155 V154 H380.53846153846155 Z"><title>Week 25: 17 by others</title></path>
+<path class="bar-yours" d="M380.53846153846155,104.4 V102 Q380.53846153846155,98 384.53846153846155,98 H388.53846153846155 Q392.53846153846155,98 392.53846153846155,102 V104.4 Z"><title>Week 25: 3 by you</title></path>
+<text class="chart-tick" x="380.53846153846155" y="170">Jun</text>
+<path class="bar-others" d="M394.84615384615387,123.2 H406.84615384615387 V154 H394.84615384615387 Z"><title>Week 26: 11 by others</title></path>
+<path class="bar-yours" d="M394.84615384615387,121.2 V110.4 Q394.84615384615387,106.4 398.84615384615387,106.4 H402.84615384615387 Q406.84615384615387,106.4 406.84615384615387,110.4 V121.2 Z"><title>Week 26: 6 by you</title></path>
+<path class="bar-others" d="M409.15384615384613,106.4 H421.15384615384613 V154 H409.15384615384613 Z"><title>Week 27: 17 by others</title></path>
+<path class="bar-yours" d="M409.15384615384613,104.4 V104.4 Q409.15384615384613,100.8 412.75384615384615,100.8 H417.5538461538461 Q421.15384615384613,100.8 421.15384615384613,104.4 V104.4 Z"><title>Week 27: 2 by you</title></path>
+<path class="bar-others" d="M423.46153846153845,98 H435.46153846153845 V154 H423.46153846153845 Z"><title>Week 28: 20 by others</title></path>
+<path class="bar-yours" d="M423.46153846153845,96 V90.8 Q423.46153846153845,86.8 427.46153846153845,86.8 H431.46153846153845 Q435.46153846153845,86.8 435.46153846153845,90.8 V96 Z"><title>Week 28: 4 by you</title></path>
+<path class="bar-others" d="M437.7692307692308,117.6 H449.7692307692308 V154 H437.7692307692308 Z"><title>Week 29: 13 by others</title></path>
+<path class="bar-yours" d="M437.7692307692308,115.6 V110.4 Q437.7692307692308,106.4 441.7692307692308,106.4 H445.7692307692308 Q449.7692307692308,106.4 449.7692307692308,110.4 V115.6 Z"><title>Week 29: 4 by you</title></path>
+<text class="chart-tick" x="437.7692307692308" y="170">Jul</text>
+<path class="bar-others" d="M452.0769230769231,128.8 H464.0769230769231 V154 H452.0769230769231 Z"><title>Week 30: 9 by others</title></path>
+<path class="bar-yours" d="M452.0769230769231,126.80000000000001 V126.80000000000001 Q452.0769230769231,126 452.8769230769231,126 H463.2769230769231 Q464.0769230769231,126 464.0769230769231,126.80000000000001 V126.80000000000001 Z"><title>Week 30: 1 by you</title></path>
+<path class="bar-others" d="M466.38461538461536,106.4 H478.38461538461536 V154 H466.38461538461536 Z"><title>Week 31: 17 by others</title></path>
+<path class="bar-yours" d="M466.38461538461536,104.4 V99.2 Q466.38461538461536,95.2 470.38461538461536,95.2 H474.38461538461536 Q478.38461538461536,95.2 478.38461538461536,99.2 V104.4 Z"><title>Week 31: 4 by you</title></path>
+<path class="bar-others" d="M480.6923076923077,98 H492.6923076923077 V154 H480.6923076923077 Z"><title>Week 32: 20 by others</title></path>
+<path class="bar-yours" d="M480.6923076923077,96 V96 Q480.6923076923077,92.4 484.29230769230765,92.4 H489.0923076923077 Q492.6923076923077,92.4 492.6923076923077,96 V96 Z"><title>Week 32: 2 by you</title></path>
+<path class="bar-others" d="M495,98 H507 V154 H495 Z"><title>Week 33: 20 by others</title></path>
+<path class="bar-yours" d="M495,96 V96 Q495,95.2 495.8,95.2 H506.2 Q507,95.2 507,96 V96 Z"><title>Week 33: 1 by you</title></path>
+<text class="chart-tick" x="495" y="170">Aug</text>
+<path class="bar-others" d="M509.3076923076923,78.39999999999999 H521.3076923076924 V154 H509.3076923076923 Z"><title>Week 34: 27 by others</title></path>
+<path class="bar-yours" d="M509.3076923076923,76.39999999999999 V76.39999999999999 Q509.3076923076923,75.6 510.10769230769233,75.6 H520.5076923076924 Q521.3076923076924,75.6 521.3076923076924,76.39999999999999 V76.39999999999999 Z"><title>Week 34: 1 by you</title></path>
+<path class="bar-others" d="M523.6153846153848,117.6 H535.6153846153848 V154 H523.6153846153848 Z"><title>Week 35: 13 by others</title></path>
+<path class="bar-yours" d="M523.6153846153848,115.6 V104.8 Q523.6153846153848,100.8 527.6153846153848,100.8 H531.6153846153848 Q535.6153846153848,100.8 535.6153846153848,104.8 V115.6 Z"><title>Week 35: 6 by you</title></path>
+<path class="bar-others" d="M537.9230769230769,89.6 H549.9230769230769 V154 H537.9230769230769 Z"><title>Week 36: 23 by others</title></path>
+<path class="bar-yours" d="M537.9230769230769,87.6 V82.39999999999999 Q537.9230769230769,78.39999999999999 541.9230769230769,78.39999999999999 H545.9230769230769 Q549.9230769230769,78.39999999999999 549.9230769230769,82.39999999999999 V87.6 Z"><title>Week 36: 4 by you</title></path>
+<path class="bar-others" d="M552.2307692307693,67.2 H564.2307692307693 V154 H552.2307692307693 Z"><title>Week 37: 31 by others</title></path>
+<path class="bar-yours" d="M552.2307692307693,65.2 V65.2 Q552.2307692307693,61.599999999999994 555.8307692307693,61.599999999999994 H560.6307692307693 Q564.2307692307693,61.599999999999994 564.2307692307693,65.2 V65.2 Z"><title>Week 37: 2 by you</title></path>
+<text class="chart-tick" x="552.2307692307693" y="170">Sep</text>
+<path class="bar-others" d="M566.5384615384615,95.2 H578.5384615384615 V154 H566.5384615384615 Z"><title>Week 38: 21 by others</title></path>
+<path class="bar-yours" d="M566.5384615384615,93.2 V90.8 Q566.5384615384615,86.8 570.5384615384615,86.8 H574.5384615384615 Q578.5384615384615,86.8 578.5384615384615,90.8 V93.2 Z"><title>Week 38: 3 by you</title></path>
+<path class="bar-others" d="M580.8461538461539,70 H592.8461538461539 V154 H580.8461538461539 Z"><title>Week 39: 30 by others</title></path>
+<path class="bar-yours" d="M580.8461538461539,68 V51.599999999999994 Q580.8461538461539,47.599999999999994 584.8461538461539,47.599999999999994 H588.8461538461539 Q592.8461538461539,47.599999999999994 592.8461538461539,51.599999999999994 V68 Z"><title>Week 39: 8 by you</title></path>
+<text class="chart-value" x="586.8461538461539" y="41.599999999999994" text-anchor="middle">38</text>
+<path class="bar-others" d="M595.1538461538462,112 H607.1538461538462 V154 H595.1538461538462 Z"><title>Week 40: 15 by others</title></path>
+<path class="bar-yours" d="M595.1538461538462,110 V110 Q595.1538461538462,109.19999999999999 595.9538461538461,109.19999999999999 H606.3538461538462 Q607.1538461538462,109.19999999999999 607.1538461538462,110 V110 Z"><title>Week 40: 1 by you</title></path>
+<path class="bar-others" d="M609.4615384615386,154 V90.8 Q609.4615384615386,86.8 613.4615384615386,86.8 H617.4615384615386 Q621.4615384615386,86.8 621.4615384615386,90.8 V154 Z"><title>Week 41: 24 by others</title></path>
+<text class="chart-tick" x="609.4615384615386" y="170">Oct</text>
+<path class="bar-others" d="M623.7692307692308,109.19999999999999 H635.7692307692308 V154 H623.7692307692308 Z"><title>Week 42: 16 by others</title></path>
+<path class="bar-yours" d="M623.7692307692308,107.19999999999999 V99.2 Q623.7692307692308,95.2 627.7692307692308,95.2 H631.7692307692308 Q635.7692307692308,95.2 635.7692307692308,99.2 V107.19999999999999 Z"><title>Week 42: 5 by you</title></path>
+<path class="bar-others" d="M638.0769230769231,78.39999999999999 H650.0769230769231 V154 H638.0769230769231 Z"><title>Week 43: 27 by others</title></path>
+<path class="bar-yours" d="M638.0769230769231,76.39999999999999 V74 Q638.0769230769231,70 642.0769230769231,70 H646.0769230769231 Q650.0769230769231,70 650.0769230769231,74 V76.39999999999999 Z"><title>Week 43: 3 by you</title></path>
+<path class="bar-others" d="M652.3846153846155,103.6 H664.3846153846155 V154 H652.3846153846155 Z"><title>Week 44: 18 by others</title></path>
+<path class="bar-yours" d="M652.3846153846155,101.6 V96.4 Q652.3846153846155,92.4 656.3846153846155,92.4 H660.3846153846155 Q664.3846153846155,92.4 664.3846153846155,96.4 V101.6 Z"><title>Week 44: 4 by you</title></path>
+<path class="bar-others" d="M666.6923076923077,109.19999999999999 H678.6923076923077 V154 H666.6923076923077 Z"><title>Week 45: 16 by others</title></path>
+<path class="bar-yours" d="M666.6923076923077,107.19999999999999 V107.19999999999999 Q666.6923076923077,103.6 670.2923076923078,103.6 H675.0923076923077 Q678.6923076923077,103.6 678.6923076923077,107.19999999999999 V107.19999999999999 Z"><title>Week 45: 2 by you</title></path>
+<text class="chart-tick" x="666.6923076923077" y="170">Nov</text>
+<path class="bar-others" d="M681.0000000000001,72.80000000000001 H693.0000000000001 V154 H681.0000000000001 Z"><title>Week 46: 29 by others</title></path>
+<path class="bar-yours" d="M681.0000000000001,70.80000000000001 V70.80000000000001 Q681.0000000000001,67.2 684.6000000000001,67.2 H689.4000000000001 Q693.0000000000001,67.2 693.0000000000001,70.80000000000001 V70.80000000000001 Z"><title>Week 46: 2 by you</title></path>
+<path class="bar-others" d="M695.3076923076924,154 V93.6 Q695.3076923076924,89.6 699.3076923076924,89.6 H703.3076923076924 Q707.3076923076924,89.6 707.3076923076924,93.6 V154 Z"><title>Week 47: 23 by others</title></path>
+<path class="bar-others" d="M709.6153846153846,72.80000000000001 H721.6153846153846 V154 H709.6153846153846 Z"><title>Week 48: 29 by others</title></path>
+<path class="bar-yours" d="M709.6153846153846,70.80000000000001 V62.8 Q709.6153846153846,58.8 713.6153846153846,58.8 H717.6153846153846 Q721.6153846153846,58.8 721.6153846153846,62.8 V70.80000000000001 Z"><title>Week 48: 5 by you</title></path>
+<path class="bar-others" d="M723.923076923077,98 H735.923076923077 V154 H723.923076923077 Z"><title>Week 49: 20 by others</title></path>
+<path class="bar-yours" d="M723.923076923077,96 V96 Q723.923076923077,95.2 724.723076923077,95.2 H735.1230769230771 Q735.923076923077,95.2 735.923076923077,96 V96 Z"><title>Week 49: 1 by you</title></path>
+<text class="chart-tick" x="723.923076923077" y="170">Dec</text>
+<path class="bar-others" d="M738.2307692307693,75.6 H750.2307692307693 V154 H738.2307692307693 Z"><title>Week 50: 28 by others</title></path>
+<path class="bar-yours" d="M738.2307692307693,73.6 V73.6 Q738.2307692307693,70 741.8307692307693,70 H746.6307692307693 Q750.2307692307693,70 750.2307692307693,73.6 V73.6 Z"><title>Week 50: 2 by you</title></path>
+<path class="bar-others" d="M752.5384615384617,112 H764.5384615384617 V154 H752.5384615384617 Z"><title>Week 51: 15 by others</title></path>
+<path class="bar-yours" d="M752.5384615384617,110 V107.6 Q752.5384615384617,103.6 756.5384615384617,103.6 H760.5384615384617 Q764.5384615384617,103.6 764.5384615384617,107.6 V110 Z"><title>Week 51: 3 by you</title></path>
+<path class="bar-others" d="M766.8461538461539,78.39999999999999 H778.8461538461539 V154 H766.8461538461539 Z"><title>Week 52: 27 by others</title></path>
+<path class="bar-yours" d="M766.8461538461539,76.39999999999999 V74 Q766.8461538461539,70 770.8461538461539,70 H774.8461538461539 Q778.8461538461539,70 778.8461538461539,74 V76.39999999999999 Z"><title>Week 52: 3 by you</title></path>
+<text class="chart-value" x="772.8461538461539" y="64" text-anchor="middle">30</text>
+</svg>
+        <p class="chart-note">Table view: switch the toolbar to Table to read each week's counts.</p>
+      </div>
+      <div class="pane-header">Matching commits <span class="meta">1,103 in range &middot; page 1 of 12</span></div>
+      <div class="pane-body">
+        <table class="table">
+          <thead><tr><th>Subject</th><th>Author</th><th>Commit</th><th class="is-num">Date</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="subject">feat(log): flag conflicted commits in the log, and keep the subject wrapped when it runs long</td>
+              <td class="author">terezi<span class="you">you</span></td>
+              <td class="fit mono">7077232</td>
+              <td class="fit is-num mono-sm">2026-12-14</td>
+            </tr>
+            <tr>
+              <td class="subject">feat(writes): jj restore-paths needs a confirmation token</td>
+              <td class="author">terezi<span class="you">you</span></td>
+              <td class="fit mono">109ab9c</td>
+              <td class="fit is-num mono-sm">2026-12-14</td>
+            </tr>
+            <tr>
+              <td class="subject">refactor: resolve links in their own function, so the scheme check can be tested without a parser</td>
+              <td class="author">jordan</td>
+              <td class="fit mono">c4d1e90</td>
+              <td class="fit is-num mono-sm">2026-11-23</td>
+            </tr>
+            <tr>
+              <td class="subject">Merge branch 'fix-blame'</td>
+              <td class="author">ada</td>
+              <td class="fit mono">b02f7d6</td>
+              <td class="fit is-num mono-sm">2026-11-20</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg-s">1,103 commits in range</span>
+    <span class="seg-s">cached at HEAD 109ab9c</span>
+    <span class="seg-s seg-right">Enter opens the commit in Log</span>
+  </footer>
+</section>
+</div></div>
+<div class="stage stage-light"><p class="stage-label">Geist Light</p><div class="geist-light">
+<section class="win is-key h-720">
+  <div class="frame">
+    <div class="title-row">History <span class="app">&nbsp;&mdash; example-tool</span></div>
+    <div class="toolbar">
+      <div class="seg">
+        <span class="seg-item is-on">Chart</span>
+        <span class="seg-item">Table</span>
+      </div>
+      <span class="tool-sep"></span>
+      <span class="tool">Open in Log<span class="shortcut">Enter</span></span>
+      <span class="spacer"></span>
+      <span class="tool">Ref: main &#9662;</span>
+    </div>
+  </div>
+  <div class="body">
+    <aside class="source">
+      <p class="source-heading is-first">Repository</p>
+      <div class="source-row">Status</div>
+      <div class="source-row">Files</div>
+      <div class="source-row">Log</div>
+      <div class="source-row is-current">History</div>
+      <div class="source-row">Diff</div>
+      <div class="source-row">Refs</div>
+      <p class="source-heading">Branches</p>
+      <div class="source-row source-item">main</div>
+      <div class="source-row source-item">fix-blame</div>
+    </aside>
+    <div class="pane">
+      <div class="filter-row">
+        <span class="filter-label">Author</span>
+        <div class="seg">
+          <span class="seg-item is-on">All</span>
+          <span class="seg-item">Mine</span>
+          <span class="seg-item">Others</span>
+        </div>
+        <div class="field w-150">src/render<span class="shortcut shortcut-end">path</span></div>
+        <span class="tool">Last 52 weeks &#9662;<span class="shortcut">t</span></span>
+        <div class="field grow is-placeholder">Search subject, body or author<span class="shortcut shortcut-end">/</span></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="stat-label">Commits, last 52 weeks</div><div class="stat-value">1,103</div><div class="stat-note">all branches listed in Ref</div></div>
+        <div class="stat"><div class="stat-label">Yours</div><div class="stat-value">169</div><div class="stat-note">by your email, incl. noreply</div></div>
+        <div class="stat"><div class="stat-label">Others</div><div class="stat-value">934</div><div class="stat-note">everyone else who committed</div></div>
+        <div class="stat"><div class="stat-label">Busiest week</div><div class="stat-value">38</div><div class="stat-note">week of Sep 14</div></div>
+      </div>
+      <div class="chart-block">
+        <div class="legend">
+          <span><i class="key-square key-you"></i>You</span>
+          <span><i class="key-square key-others"></i>Others</span>
+          <span class="results-meta results-end">commits per week, stacked</span>
+        </div>
+        <svg class="chart-svg" viewBox="0 0 780 176" width="780" height="176" role="img" aria-label="Commits per week, last 52 weeks, yours and others">
+<line class="chart-grid" x1="36" x2="780" y1="154" y2="154"/>
+<text class="chart-tick" x="28" y="158" text-anchor="end">0</text>
+<line class="chart-grid" x1="36" x2="780" y1="126" y2="126"/>
+<text class="chart-tick" x="28" y="130" text-anchor="end">10</text>
+<line class="chart-grid" x1="36" x2="780" y1="98" y2="98"/>
+<text class="chart-tick" x="28" y="102" text-anchor="end">20</text>
+<line class="chart-grid" x1="36" x2="780" y1="70" y2="70"/>
+<text class="chart-tick" x="28" y="74" text-anchor="end">30</text>
+<line class="chart-grid" x1="36" x2="780" y1="42" y2="42"/>
+<text class="chart-tick" x="28" y="46" text-anchor="end">40</text>
+<line class="chart-grid" x1="36" x2="780" y1="14" y2="14"/>
+<text class="chart-tick" x="28" y="18" text-anchor="end">50</text>
+<path class="bar-others" d="M37.15384615384615,106.4 H49.15384615384615 V154 H37.15384615384615 Z"><title>Week 1: 17 by others</title></path>
+<path class="bar-yours" d="M37.15384615384615,104.4 V104.4 Q37.15384615384615,100.8 40.75384615384616,100.8 H45.553846153846145 Q49.15384615384615,100.8 49.15384615384615,104.4 V104.4 Z"><title>Week 1: 2 by you</title></path>
+<text class="chart-tick" x="37.15384615384615" y="170">Jan</text>
+<path class="bar-others" d="M51.46153846153846,109.19999999999999 H63.46153846153846 V154 H51.46153846153846 Z"><title>Week 2: 16 by others</title></path>
+<path class="bar-yours" d="M51.46153846153846,107.19999999999999 V93.6 Q51.46153846153846,89.6 55.46153846153846,89.6 H59.46153846153846 Q63.46153846153846,89.6 63.46153846153846,93.6 V107.19999999999999 Z"><title>Week 2: 7 by you</title></path>
+<path class="bar-others" d="M65.76923076923077,100.8 H77.76923076923077 V154 H65.76923076923077 Z"><title>Week 3: 19 by others</title></path>
+<path class="bar-yours" d="M65.76923076923077,98.8 V93.6 Q65.76923076923077,89.6 69.76923076923077,89.6 H73.76923076923077 Q77.76923076923077,89.6 77.76923076923077,93.6 V98.8 Z"><title>Week 3: 4 by you</title></path>
+<path class="bar-others" d="M80.0769230769231,89.6 H92.0769230769231 V154 H80.0769230769231 Z"><title>Week 4: 23 by others</title></path>
+<path class="bar-yours" d="M80.0769230769231,87.6 V76.80000000000001 Q80.0769230769231,72.80000000000001 84.0769230769231,72.80000000000001 H88.0769230769231 Q92.0769230769231,72.80000000000001 92.0769230769231,76.80000000000001 V87.6 Z"><title>Week 4: 6 by you</title></path>
+<path class="bar-others" d="M94.38461538461539,137.2 H106.38461538461539 V154 H94.38461538461539 Z"><title>Week 5: 6 by others</title></path>
+<path class="bar-yours" d="M94.38461538461539,135.2 V121.6 Q94.38461538461539,117.6 98.38461538461539,117.6 H102.38461538461539 Q106.38461538461539,117.6 106.38461538461539,121.6 V135.2 Z"><title>Week 5: 7 by you</title></path>
+<text class="chart-tick" x="94.38461538461539" y="170">Jan</text>
+<path class="bar-others" d="M108.69230769230771,128.8 H120.69230769230771 V154 H108.69230769230771 Z"><title>Week 6: 9 by others</title></path>
+<path class="bar-yours" d="M108.69230769230771,126.80000000000001 V126.80000000000001 Q108.69230769230771,126 109.49230769230772,126 H119.8923076923077 Q120.69230769230771,126 120.69230769230771,126.80000000000001 V126.80000000000001 Z"><title>Week 6: 1 by you</title></path>
+<path class="bar-others" d="M123.00000000000001,154 V85.2 Q123.00000000000001,81.2 127.00000000000001,81.2 H131 Q135,81.2 135,85.2 V154 Z"><title>Week 7: 26 by others</title></path>
+<path class="bar-others" d="M137.30769230769232,154 V124.4 Q137.30769230769232,120.4 141.30769230769232,120.4 H145.30769230769232 Q149.30769230769232,120.4 149.30769230769232,124.4 V154 Z"><title>Week 8: 12 by others</title></path>
+<path class="bar-others" d="M151.6153846153846,137.2 H163.6153846153846 V154 H151.6153846153846 Z"><title>Week 9: 6 by others</title></path>
+<path class="bar-yours" d="M151.6153846153846,135.2 V127.2 Q151.6153846153846,123.2 155.6153846153846,123.2 H159.6153846153846 Q163.6153846153846,123.2 163.6153846153846,127.2 V135.2 Z"><title>Week 9: 5 by you</title></path>
+<text class="chart-tick" x="151.6153846153846" y="170">Feb</text>
+<path class="bar-others" d="M165.92307692307693,86.8 H177.92307692307693 V154 H165.92307692307693 Z"><title>Week 10: 24 by others</title></path>
+<path class="bar-yours" d="M165.92307692307693,84.8 V74 Q165.92307692307693,70 169.92307692307693,70 H173.92307692307693 Q177.92307692307693,70 177.92307692307693,74 V84.8 Z"><title>Week 10: 6 by you</title></path>
+<path class="bar-others" d="M180.23076923076925,154 V102 Q180.23076923076925,98 184.23076923076925,98 H188.23076923076925 Q192.23076923076925,98 192.23076923076925,102 V154 Z"><title>Week 11: 20 by others</title></path>
+<path class="bar-others" d="M194.53846153846155,103.6 H206.53846153846155 V154 H194.53846153846155 Z"><title>Week 12: 18 by others</title></path>
+<path class="bar-yours" d="M194.53846153846155,101.6 V99.2 Q194.53846153846155,95.2 198.53846153846155,95.2 H202.53846153846155 Q206.53846153846155,95.2 206.53846153846155,99.2 V101.6 Z"><title>Week 12: 3 by you</title></path>
+<path class="bar-others" d="M208.84615384615387,131.6 H220.84615384615387 V154 H208.84615384615387 Z"><title>Week 13: 8 by others</title></path>
+<path class="bar-yours" d="M208.84615384615387,129.6 V118.8 Q208.84615384615387,114.8 212.84615384615387,114.8 H216.84615384615387 Q220.84615384615387,114.8 220.84615384615387,118.8 V129.6 Z"><title>Week 13: 6 by you</title></path>
+<text class="chart-tick" x="208.84615384615387" y="170">Mar</text>
+<path class="bar-others" d="M223.15384615384616,137.2 H235.15384615384616 V154 H223.15384615384616 Z"><title>Week 14: 6 by others</title></path>
+<path class="bar-yours" d="M223.15384615384616,135.2 V124.4 Q223.15384615384616,120.4 227.15384615384616,120.4 H231.15384615384616 Q235.15384615384616,120.4 235.15384615384616,124.4 V135.2 Z"><title>Week 14: 6 by you</title></path>
+<path class="bar-others" d="M237.46153846153848,154 V138.4 Q237.46153846153848,134.4 241.46153846153848,134.4 H245.46153846153848 Q249.46153846153848,134.4 249.46153846153848,138.4 V154 Z"><title>Week 15: 7 by others</title></path>
+<path class="bar-others" d="M251.76923076923077,98 H263.7692307692308 V154 H251.76923076923077 Z"><title>Week 16: 20 by others</title></path>
+<path class="bar-yours" d="M251.76923076923077,96 V88 Q251.76923076923077,84 255.76923076923077,84 H259.7692307692308 Q263.7692307692308,84 263.7692307692308,88 V96 Z"><title>Week 16: 5 by you</title></path>
+<path class="bar-others" d="M266.07692307692304,89.6 H278.07692307692304 V154 H266.07692307692304 Z"><title>Week 17: 23 by others</title></path>
+<path class="bar-yours" d="M266.07692307692304,87.6 V76.80000000000001 Q266.07692307692304,72.80000000000001 270.07692307692304,72.80000000000001 H274.07692307692304 Q278.07692307692304,72.80000000000001 278.07692307692304,76.80000000000001 V87.6 Z"><title>Week 17: 6 by you</title></path>
+<text class="chart-tick" x="266.07692307692304" y="170">Apr</text>
+<path class="bar-others" d="M280.3846153846154,92.4 H292.3846153846154 V154 H280.3846153846154 Z"><title>Week 18: 22 by others</title></path>
+<path class="bar-yours" d="M280.3846153846154,90.4 V82.39999999999999 Q280.3846153846154,78.39999999999999 284.3846153846154,78.39999999999999 H288.3846153846154 Q292.3846153846154,78.39999999999999 292.3846153846154,82.39999999999999 V90.4 Z"><title>Week 18: 5 by you</title></path>
+<path class="bar-others" d="M294.6923076923077,140 H306.6923076923077 V154 H294.6923076923077 Z"><title>Week 19: 5 by others</title></path>
+<path class="bar-yours" d="M294.6923076923077,138 V138 Q294.6923076923077,134.4 298.29230769230765,134.4 H303.0923076923077 Q306.6923076923077,134.4 306.6923076923077,138 V138 Z"><title>Week 19: 2 by you</title></path>
+<path class="bar-others" d="M309,134.4 H321 V154 H309 Z"><title>Week 20: 7 by others</title></path>
+<path class="bar-yours" d="M309,132.4 V124.4 Q309,120.4 313,120.4 H317 Q321,120.4 321,124.4 V132.4 Z"><title>Week 20: 5 by you</title></path>
+<path class="bar-others" d="M323.3076923076923,120.4 H335.3076923076923 V154 H323.3076923076923 Z"><title>Week 21: 12 by others</title></path>
+<path class="bar-yours" d="M323.3076923076923,118.4 V118.4 Q323.3076923076923,114.8 326.90769230769234,114.8 H331.7076923076923 Q335.3076923076923,114.8 335.3076923076923,118.4 V118.4 Z"><title>Week 21: 2 by you</title></path>
+<text class="chart-tick" x="323.3076923076923" y="170">May</text>
+<path class="bar-others" d="M337.6153846153846,95.2 H349.6153846153846 V154 H337.6153846153846 Z"><title>Week 22: 21 by others</title></path>
+<path class="bar-yours" d="M337.6153846153846,93.2 V93.2 Q337.6153846153846,89.6 341.2153846153846,89.6 H346.01538461538456 Q349.6153846153846,89.6 349.6153846153846,93.2 V93.2 Z"><title>Week 22: 2 by you</title></path>
+<path class="bar-others" d="M351.9230769230769,89.6 H363.9230769230769 V154 H351.9230769230769 Z"><title>Week 23: 23 by others</title></path>
+<path class="bar-yours" d="M351.9230769230769,87.6 V82.39999999999999 Q351.9230769230769,78.39999999999999 355.9230769230769,78.39999999999999 H359.9230769230769 Q363.9230769230769,78.39999999999999 363.9230769230769,82.39999999999999 V87.6 Z"><title>Week 23: 4 by you</title></path>
+<path class="bar-others" d="M366.2307692307692,131.6 H378.2307692307692 V154 H366.2307692307692 Z"><title>Week 24: 8 by others</title></path>
+<path class="bar-yours" d="M366.2307692307692,129.6 V127.2 Q366.2307692307692,123.2 370.2307692307692,123.2 H374.2307692307692 Q378.2307692307692,123.2 378.2307692307692,127.2 V129.6 Z"><title>Week 24: 3 by you</title></path>
+<path class="bar-others" d="M380.53846153846155,106.4 H392.53846153846155 V154 H380.53846153846155 Z"><title>Week 25: 17 by others</title></path>
+<path class="bar-yours" d="M380.53846153846155,104.4 V102 Q380.53846153846155,98 384.53846153846155,98 H388.53846153846155 Q392.53846153846155,98 392.53846153846155,102 V104.4 Z"><title>Week 25: 3 by you</title></path>
+<text class="chart-tick" x="380.53846153846155" y="170">Jun</text>
+<path class="bar-others" d="M394.84615384615387,123.2 H406.84615384615387 V154 H394.84615384615387 Z"><title>Week 26: 11 by others</title></path>
+<path class="bar-yours" d="M394.84615384615387,121.2 V110.4 Q394.84615384615387,106.4 398.84615384615387,106.4 H402.84615384615387 Q406.84615384615387,106.4 406.84615384615387,110.4 V121.2 Z"><title>Week 26: 6 by you</title></path>
+<path class="bar-others" d="M409.15384615384613,106.4 H421.15384615384613 V154 H409.15384615384613 Z"><title>Week 27: 17 by others</title></path>
+<path class="bar-yours" d="M409.15384615384613,104.4 V104.4 Q409.15384615384613,100.8 412.75384615384615,100.8 H417.5538461538461 Q421.15384615384613,100.8 421.15384615384613,104.4 V104.4 Z"><title>Week 27: 2 by you</title></path>
+<path class="bar-others" d="M423.46153846153845,98 H435.46153846153845 V154 H423.46153846153845 Z"><title>Week 28: 20 by others</title></path>
+<path class="bar-yours" d="M423.46153846153845,96 V90.8 Q423.46153846153845,86.8 427.46153846153845,86.8 H431.46153846153845 Q435.46153846153845,86.8 435.46153846153845,90.8 V96 Z"><title>Week 28: 4 by you</title></path>
+<path class="bar-others" d="M437.7692307692308,117.6 H449.7692307692308 V154 H437.7692307692308 Z"><title>Week 29: 13 by others</title></path>
+<path class="bar-yours" d="M437.7692307692308,115.6 V110.4 Q437.7692307692308,106.4 441.7692307692308,106.4 H445.7692307692308 Q449.7692307692308,106.4 449.7692307692308,110.4 V115.6 Z"><title>Week 29: 4 by you</title></path>
+<text class="chart-tick" x="437.7692307692308" y="170">Jul</text>
+<path class="bar-others" d="M452.0769230769231,128.8 H464.0769230769231 V154 H452.0769230769231 Z"><title>Week 30: 9 by others</title></path>
+<path class="bar-yours" d="M452.0769230769231,126.80000000000001 V126.80000000000001 Q452.0769230769231,126 452.8769230769231,126 H463.2769230769231 Q464.0769230769231,126 464.0769230769231,126.80000000000001 V126.80000000000001 Z"><title>Week 30: 1 by you</title></path>
+<path class="bar-others" d="M466.38461538461536,106.4 H478.38461538461536 V154 H466.38461538461536 Z"><title>Week 31: 17 by others</title></path>
+<path class="bar-yours" d="M466.38461538461536,104.4 V99.2 Q466.38461538461536,95.2 470.38461538461536,95.2 H474.38461538461536 Q478.38461538461536,95.2 478.38461538461536,99.2 V104.4 Z"><title>Week 31: 4 by you</title></path>
+<path class="bar-others" d="M480.6923076923077,98 H492.6923076923077 V154 H480.6923076923077 Z"><title>Week 32: 20 by others</title></path>
+<path class="bar-yours" d="M480.6923076923077,96 V96 Q480.6923076923077,92.4 484.29230769230765,92.4 H489.0923076923077 Q492.6923076923077,92.4 492.6923076923077,96 V96 Z"><title>Week 32: 2 by you</title></path>
+<path class="bar-others" d="M495,98 H507 V154 H495 Z"><title>Week 33: 20 by others</title></path>
+<path class="bar-yours" d="M495,96 V96 Q495,95.2 495.8,95.2 H506.2 Q507,95.2 507,96 V96 Z"><title>Week 33: 1 by you</title></path>
+<text class="chart-tick" x="495" y="170">Aug</text>
+<path class="bar-others" d="M509.3076923076923,78.39999999999999 H521.3076923076924 V154 H509.3076923076923 Z"><title>Week 34: 27 by others</title></path>
+<path class="bar-yours" d="M509.3076923076923,76.39999999999999 V76.39999999999999 Q509.3076923076923,75.6 510.10769230769233,75.6 H520.5076923076924 Q521.3076923076924,75.6 521.3076923076924,76.39999999999999 V76.39999999999999 Z"><title>Week 34: 1 by you</title></path>
+<path class="bar-others" d="M523.6153846153848,117.6 H535.6153846153848 V154 H523.6153846153848 Z"><title>Week 35: 13 by others</title></path>
+<path class="bar-yours" d="M523.6153846153848,115.6 V104.8 Q523.6153846153848,100.8 527.6153846153848,100.8 H531.6153846153848 Q535.6153846153848,100.8 535.6153846153848,104.8 V115.6 Z"><title>Week 35: 6 by you</title></path>
+<path class="bar-others" d="M537.9230769230769,89.6 H549.9230769230769 V154 H537.9230769230769 Z"><title>Week 36: 23 by others</title></path>
+<path class="bar-yours" d="M537.9230769230769,87.6 V82.39999999999999 Q537.9230769230769,78.39999999999999 541.9230769230769,78.39999999999999 H545.9230769230769 Q549.9230769230769,78.39999999999999 549.9230769230769,82.39999999999999 V87.6 Z"><title>Week 36: 4 by you</title></path>
+<path class="bar-others" d="M552.2307692307693,67.2 H564.2307692307693 V154 H552.2307692307693 Z"><title>Week 37: 31 by others</title></path>
+<path class="bar-yours" d="M552.2307692307693,65.2 V65.2 Q552.2307692307693,61.599999999999994 555.8307692307693,61.599999999999994 H560.6307692307693 Q564.2307692307693,61.599999999999994 564.2307692307693,65.2 V65.2 Z"><title>Week 37: 2 by you</title></path>
+<text class="chart-tick" x="552.2307692307693" y="170">Sep</text>
+<path class="bar-others" d="M566.5384615384615,95.2 H578.5384615384615 V154 H566.5384615384615 Z"><title>Week 38: 21 by others</title></path>
+<path class="bar-yours" d="M566.5384615384615,93.2 V90.8 Q566.5384615384615,86.8 570.5384615384615,86.8 H574.5384615384615 Q578.5384615384615,86.8 578.5384615384615,90.8 V93.2 Z"><title>Week 38: 3 by you</title></path>
+<path class="bar-others" d="M580.8461538461539,70 H592.8461538461539 V154 H580.8461538461539 Z"><title>Week 39: 30 by others</title></path>
+<path class="bar-yours" d="M580.8461538461539,68 V51.599999999999994 Q580.8461538461539,47.599999999999994 584.8461538461539,47.599999999999994 H588.8461538461539 Q592.8461538461539,47.599999999999994 592.8461538461539,51.599999999999994 V68 Z"><title>Week 39: 8 by you</title></path>
+<text class="chart-value" x="586.8461538461539" y="41.599999999999994" text-anchor="middle">38</text>
+<path class="bar-others" d="M595.1538461538462,112 H607.1538461538462 V154 H595.1538461538462 Z"><title>Week 40: 15 by others</title></path>
+<path class="bar-yours" d="M595.1538461538462,110 V110 Q595.1538461538462,109.19999999999999 595.9538461538461,109.19999999999999 H606.3538461538462 Q607.1538461538462,109.19999999999999 607.1538461538462,110 V110 Z"><title>Week 40: 1 by you</title></path>
+<path class="bar-others" d="M609.4615384615386,154 V90.8 Q609.4615384615386,86.8 613.4615384615386,86.8 H617.4615384615386 Q621.4615384615386,86.8 621.4615384615386,90.8 V154 Z"><title>Week 41: 24 by others</title></path>
+<text class="chart-tick" x="609.4615384615386" y="170">Oct</text>
+<path class="bar-others" d="M623.7692307692308,109.19999999999999 H635.7692307692308 V154 H623.7692307692308 Z"><title>Week 42: 16 by others</title></path>
+<path class="bar-yours" d="M623.7692307692308,107.19999999999999 V99.2 Q623.7692307692308,95.2 627.7692307692308,95.2 H631.7692307692308 Q635.7692307692308,95.2 635.7692307692308,99.2 V107.19999999999999 Z"><title>Week 42: 5 by you</title></path>
+<path class="bar-others" d="M638.0769230769231,78.39999999999999 H650.0769230769231 V154 H638.0769230769231 Z"><title>Week 43: 27 by others</title></path>
+<path class="bar-yours" d="M638.0769230769231,76.39999999999999 V74 Q638.0769230769231,70 642.0769230769231,70 H646.0769230769231 Q650.0769230769231,70 650.0769230769231,74 V76.39999999999999 Z"><title>Week 43: 3 by you</title></path>
+<path class="bar-others" d="M652.3846153846155,103.6 H664.3846153846155 V154 H652.3846153846155 Z"><title>Week 44: 18 by others</title></path>
+<path class="bar-yours" d="M652.3846153846155,101.6 V96.4 Q652.3846153846155,92.4 656.3846153846155,92.4 H660.3846153846155 Q664.3846153846155,92.4 664.3846153846155,96.4 V101.6 Z"><title>Week 44: 4 by you</title></path>
+<path class="bar-others" d="M666.6923076923077,109.19999999999999 H678.6923076923077 V154 H666.6923076923077 Z"><title>Week 45: 16 by others</title></path>
+<path class="bar-yours" d="M666.6923076923077,107.19999999999999 V107.19999999999999 Q666.6923076923077,103.6 670.2923076923078,103.6 H675.0923076923077 Q678.6923076923077,103.6 678.6923076923077,107.19999999999999 V107.19999999999999 Z"><title>Week 45: 2 by you</title></path>
+<text class="chart-tick" x="666.6923076923077" y="170">Nov</text>
+<path class="bar-others" d="M681.0000000000001,72.80000000000001 H693.0000000000001 V154 H681.0000000000001 Z"><title>Week 46: 29 by others</title></path>
+<path class="bar-yours" d="M681.0000000000001,70.80000000000001 V70.80000000000001 Q681.0000000000001,67.2 684.6000000000001,67.2 H689.4000000000001 Q693.0000000000001,67.2 693.0000000000001,70.80000000000001 V70.80000000000001 Z"><title>Week 46: 2 by you</title></path>
+<path class="bar-others" d="M695.3076923076924,154 V93.6 Q695.3076923076924,89.6 699.3076923076924,89.6 H703.3076923076924 Q707.3076923076924,89.6 707.3076923076924,93.6 V154 Z"><title>Week 47: 23 by others</title></path>
+<path class="bar-others" d="M709.6153846153846,72.80000000000001 H721.6153846153846 V154 H709.6153846153846 Z"><title>Week 48: 29 by others</title></path>
+<path class="bar-yours" d="M709.6153846153846,70.80000000000001 V62.8 Q709.6153846153846,58.8 713.6153846153846,58.8 H717.6153846153846 Q721.6153846153846,58.8 721.6153846153846,62.8 V70.80000000000001 Z"><title>Week 48: 5 by you</title></path>
+<path class="bar-others" d="M723.923076923077,98 H735.923076923077 V154 H723.923076923077 Z"><title>Week 49: 20 by others</title></path>
+<path class="bar-yours" d="M723.923076923077,96 V96 Q723.923076923077,95.2 724.723076923077,95.2 H735.1230769230771 Q735.923076923077,95.2 735.923076923077,96 V96 Z"><title>Week 49: 1 by you</title></path>
+<text class="chart-tick" x="723.923076923077" y="170">Dec</text>
+<path class="bar-others" d="M738.2307692307693,75.6 H750.2307692307693 V154 H738.2307692307693 Z"><title>Week 50: 28 by others</title></path>
+<path class="bar-yours" d="M738.2307692307693,73.6 V73.6 Q738.2307692307693,70 741.8307692307693,70 H746.6307692307693 Q750.2307692307693,70 750.2307692307693,73.6 V73.6 Z"><title>Week 50: 2 by you</title></path>
+<path class="bar-others" d="M752.5384615384617,112 H764.5384615384617 V154 H752.5384615384617 Z"><title>Week 51: 15 by others</title></path>
+<path class="bar-yours" d="M752.5384615384617,110 V107.6 Q752.5384615384617,103.6 756.5384615384617,103.6 H760.5384615384617 Q764.5384615384617,103.6 764.5384615384617,107.6 V110 Z"><title>Week 51: 3 by you</title></path>
+<path class="bar-others" d="M766.8461538461539,78.39999999999999 H778.8461538461539 V154 H766.8461538461539 Z"><title>Week 52: 27 by others</title></path>
+<path class="bar-yours" d="M766.8461538461539,76.39999999999999 V74 Q766.8461538461539,70 770.8461538461539,70 H774.8461538461539 Q778.8461538461539,70 778.8461538461539,74 V76.39999999999999 Z"><title>Week 52: 3 by you</title></path>
+<text class="chart-value" x="772.8461538461539" y="64" text-anchor="middle">30</text>
+</svg>
+        <p class="chart-note">Table view: switch the toolbar to Table to read each week's counts.</p>
+      </div>
+      <div class="pane-header">Matching commits <span class="meta">1,103 in range &middot; page 1 of 12</span></div>
+      <div class="pane-body">
+        <table class="table">
+          <thead><tr><th>Subject</th><th>Author</th><th>Commit</th><th class="is-num">Date</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="subject">feat(log): flag conflicted commits in the log, and keep the subject wrapped when it runs long</td>
+              <td class="author">terezi<span class="you">you</span></td>
+              <td class="fit mono">7077232</td>
+              <td class="fit is-num mono-sm">2026-12-14</td>
+            </tr>
+            <tr>
+              <td class="subject">feat(writes): jj restore-paths needs a confirmation token</td>
+              <td class="author">terezi<span class="you">you</span></td>
+              <td class="fit mono">109ab9c</td>
+              <td class="fit is-num mono-sm">2026-12-14</td>
+            </tr>
+            <tr>
+              <td class="subject">refactor: resolve links in their own function, so the scheme check can be tested without a parser</td>
+              <td class="author">jordan</td>
+              <td class="fit mono">c4d1e90</td>
+              <td class="fit is-num mono-sm">2026-11-23</td>
+            </tr>
+            <tr>
+              <td class="subject">Merge branch 'fix-blame'</td>
+              <td class="author">ada</td>
+              <td class="fit mono">b02f7d6</td>
+              <td class="fit is-num mono-sm">2026-11-20</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <footer class="status">
+    <span class="seg-s">1,103 commits in range</span>
+    <span class="seg-s">cached at HEAD 109ab9c</span>
+    <span class="seg-s seg-right">Enter opens the commit in Log</span>
+  </footer>
+</section>
+</div></div>
+</body>
+</html>

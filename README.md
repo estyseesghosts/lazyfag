@@ -4,15 +4,17 @@ A local dashboard and manager for every git and jj repository under one director
 It scans a root (default `~/workdir`), groups related repositories, shows their
 state, and tells you which work is yours.
 
-Status: M4, part A. The dashboard shows size, build folders and activity per
-repository, pushed live. Each repository opens in a window with status, log,
-diff, refs, worktrees and, for jj, the operation log. In a writable git
-repository the status view stages and unstages files and hunks, and discards
-them behind a confirmation sheet. The commit view commits, amends and rewords
-HEAD. The last operation can be undone. Every write is journaled before it runs
-and passes the server's CSRF and origin checks. jj repositories and colocated
-ones stay read-only until M5. Branches, stash, remotes and push are not in the
-UI yet.
+Status: M5 complete, local writes for git and jj. The dashboard shows size,
+build folders and activity per repository, pushed live, with related worktrees
+and workspaces collapsed under their parent. Each repository opens in a window
+with status, log, diff, refs, worktrees and, for jj, the operation log and each
+change's evolution. Git repositories get file and hunk staging, commit, amend,
+reword, branches, stash and reset. jj repositories, colocated or not, get
+describe, new, commit, squash, split, restore, duplicate, abandon, rebase,
+bookmarks, workspaces and operation restore; jj is the only writer in colocated
+repositories. Every write is journaled before it runs, passes the server's CSRF
+and origin checks, and can be undone. Destructive and history-rewriting writes
+ask first. Remotes, fetch and push arrive in M6.
 
 Press `?` in any screen to list its keys. [docs/keybindings.md](docs/keybindings.md)
 has the full table.

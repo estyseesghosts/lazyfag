@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!docs/design/mockups.html"]
+    "includes": ["**", "!docs/design/mockups.html", "!docs/design/files-history-mockups.html"]
   },
   "formatter": {
     "enabled": true,

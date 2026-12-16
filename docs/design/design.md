@@ -380,3 +380,5 @@ The owner settled four points that section 4 now states. Each is recorded here a
 4. Op restore gets a red destructive sheet, not the plain confirmation first drawn in section 4.7. It can discard every operation after the one restored.
 5. The log's conflict marker exists. It is a muted "conflict" label in the commit column, as described under "Log table columns" above.
 6. Wrapping in the log and the dashboard: a single-line row stays 26px. A row whose primary text wraps grows to fit, up to two lines, and then ends in an ellipsis with the full text in its title. Section 4.4 has the rule for the log.
+7. Related repositories on the dashboard (worktrees, workspaces and nested repositories of one project) are collapsed under their parent by default. The parent row has a disclosure triangle and an "N related" count. Right and Left expand and collapse the focused row, and the open state lasts for the browser session.
+8. The Files and History screens are specified in `files-history.md`, approved without changes.

@@ -314,7 +314,8 @@ not the page. They run outside `verify`, because they need that browser binary.
 
 ## Planned next
 
-Not built yet: the reset entry point in the log inspector, branch and stash
-controls, remotes and push, and jj writes, which arrive in M5. The gateway
-already names branch and stash operations, so those controls need only a UI and
-their tests.
+The Files and History screens come next, from the approved
+`docs/design/files-history.md`. After them, M6 adds remotes, fetch, explicit
+rebase onto trunk, dry-run-first push and `gh` checks, M7 adds the remaining
+history operations, conflicts, tags and worktree management, and M8 adds the
+commit message and release notes composers and packaging.
