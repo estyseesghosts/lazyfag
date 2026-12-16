@@ -973,6 +973,11 @@ body {
   gap: 12px;
 }
 
+.reset-actions .row-inline {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .grow-field {
   flex: 1;
   min-width: 0;

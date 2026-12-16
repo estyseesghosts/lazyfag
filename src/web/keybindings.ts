@@ -112,6 +112,13 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   },
   {
     scope: 'log',
+    keys: ['g'],
+    action: 'log.reset',
+    description: 'Move to the reset buttons of the selected commit',
+    reference: 'lazygit Commits ViewResetOptions "g"',
+  },
+  {
+    scope: 'log',
     keys: ['.'],
     action: 'log.olderPage',
     description: 'Show the older page of commits',

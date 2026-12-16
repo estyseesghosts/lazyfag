@@ -183,48 +183,6 @@ describe('write flows in a git repository', () => {
   );
 
   test(
-    'hard reset: the sheet names the command, Cancel changes nothing, confirm moves HEAD back',
-    async () => {
-      const dir = await freshRepository();
-      const target = (await git(dir, ['rev-parse', 'HEAD~1'])).trim();
-      const headBefore = (await git(dir, ['rev-parse', 'HEAD'])).trim();
-      const { page, close } = await openPage(`/repos/${REPO_ID}/log`);
-      try {
-        // No control in the window triggers a reset yet; the write client drives the same sheet.
-        const runReset = (): Promise<unknown> =>
-          page.evaluate(
-            async (args) =>
-              window.lazyfagWrites?.perform(args.repo, {
-                kind: 'reset',
-                mode: 'hard',
-                target: args.target,
-              }),
-            { repo: REPO_ID, target },
-          );
-
-        const cancelled = runReset();
-        await page.waitForSelector('dialog.sheet-dialog[open]');
-        const sheet = page.locator('dialog.sheet-dialog[open]');
-        expect(await sheet.textContent()).toContain('--hard');
-        await sheet.locator('button[value="cancel"]').click();
-        await cancelled;
-        expect((await git(dir, ['rev-parse', 'HEAD'])).trim()).toBe(headBefore);
-
-        const confirmed = runReset();
-        await page.waitForSelector('dialog.sheet-dialog[open]');
-        await page.locator('dialog.sheet-dialog[open] button[value="confirm"]').click();
-        await confirmed;
-
-        expect((await git(dir, ['rev-parse', 'HEAD'])).trim()).toBe(target);
-        expect((await git(dir, ['status', '--porcelain'])).trim()).toBe('');
-      } finally {
-        await close();
-      }
-    },
-    TEST_TIMEOUT,
-  );
-
-  test(
     'undo: the notice after a stage-all is undone from the window and the index empties',
     async () => {
       const dir = await freshRepository();

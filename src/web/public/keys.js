@@ -183,6 +183,16 @@
     return true;
   }
 
+  // Moves focus to the first reset button of the selected commit. Enter on it runs the reset.
+  function focusFirstReset() {
+    const first = document.querySelector('[data-write="reset"]');
+    if (first === null) {
+      return false;
+    }
+    first.focus();
+    return true;
+  }
+
   // Clicks the first control matching the selector, when there is one that can be used.
   function clickControl(selector) {
     const control = document.querySelector(selector);
@@ -323,6 +333,10 @@
       }
     } else if (key === ']') {
       if (moveSource(1)) {
+        event.preventDefault();
+      }
+    } else if (key === 'g') {
+      if (currentView() === 'log' && focusFirstReset()) {
         event.preventDefault();
       }
     } else if (key === 's') {

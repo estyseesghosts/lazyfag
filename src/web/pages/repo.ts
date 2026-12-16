@@ -183,6 +183,24 @@ function evolutionSection(model: RepoWindowModel, nowMs: number): RawHtml {
   </section>`;
 }
 
+/**
+ * Reset to the selected commit, in a writable git repository. Soft and mixed run at once, with Undo in the
+ * notice. Hard saves the tracked changes and asks first, behind the destructive sheet.
+ */
+function resetActions(model: RepoWindowModel, target: string): RawHtml {
+  if (model.writeRefusal !== null || model.vcs !== 'git') {
+    return html``;
+  }
+  return html`<section class="reset-actions" aria-label="Reset to this commit">
+    <h3 class="inspector-subhead">Reset to this commit</h3>
+    <div class="row-inline">
+      <button type="button" class="btn btn-small" data-write="reset" data-mode="soft" data-target="${target}">Reset soft</button>
+      <button type="button" class="btn btn-small" data-write="reset" data-mode="mixed" data-target="${target}">Reset mixed</button>
+      <button type="button" class="btn btn-tertiary btn-small" data-write="reset" data-mode="hard" data-target="${target}">Reset hard</button>
+    </div>
+  </section>`;
+}
+
 function commitInspector(model: RepoWindowModel, nowMs: number): RawHtml {
   const load = model.commit;
   if (load === null) {
@@ -214,6 +232,7 @@ function commitInspector(model: RepoWindowModel, nowMs: number): RawHtml {
       ${body === '' ? '' : html`<p class="preview-body">${body}</p>`}
       <p class="evidence">${facts}</p>
       ${evolutionSection(model, nowMs)}
+      ${resetActions(model, detail.id)}
     </div>
   </aside>`;
 }

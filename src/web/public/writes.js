@@ -92,6 +92,8 @@
         return 'Amended the last commit.';
       case 'reword':
         return 'Reworded the last commit.';
+      case 'reset':
+        return `Reset ${descriptor.mode} to ${descriptor.target.slice(0, 7)}.`;
       case 'stash-push':
         return 'Stashed the tracked changes.';
       case 'stash-pop':
@@ -264,6 +266,12 @@
     const name = control.getAttribute('data-name');
     const index = Number(control.getAttribute('data-index'));
     switch (kind) {
+      case 'reset':
+        return {
+          kind,
+          mode: control.getAttribute('data-mode'),
+          target: control.getAttribute('data-target'),
+        };
       case 'stash-push':
         return { kind };
       case 'stash-pop':

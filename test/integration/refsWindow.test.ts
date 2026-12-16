@@ -71,6 +71,16 @@ describe('the Stashes source section', () => {
     expect(markup).toContain('data-write="branch-delete" data-name="main" disabled');
   });
 
+  test('the log inspector offers soft, mixed and hard reset to the selected commit', async () => {
+    const head = (await git(repo, ['rev-parse', 'HEAD'])).trim();
+    const markup = await (
+      await handleRequest(get(`/repos/write-repo/log?commit=${head}`), state)
+    ).text();
+    for (const mode of ['soft', 'mixed', 'hard']) {
+      expect(markup).toContain(`data-write="reset" data-mode="${mode}" data-target="${head}"`);
+    }
+  });
+
   test('lists "None" when the repository has no stash, and each entry once one exists', async () => {
     const empty = await (await handleRequest(get('/repos/write-repo/status'), state)).text();
     expect(empty).toContain('>Stashes</p>');
@@ -105,6 +115,12 @@ describe('the Stashes section of a jj repository', () => {
     state.monitor.dispose();
     await rm(root, { recursive: true, force: true });
     await rm(cacheDir, { recursive: true, force: true });
+  });
+
+  test('a jj log has no reset actions', async () => {
+    const response = await handleRequest(get('/repos/beta-jj/log'), state);
+    expect(response.status).toBe(200);
+    expect(await response.text()).not.toContain('data-write="reset"');
   });
 
   test('a jj window has no branch form and no branch actions', async () => {

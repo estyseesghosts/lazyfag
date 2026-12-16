@@ -68,6 +68,7 @@ Scope: Log.
 | ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `,`  | Show the newer page of commits                                                | lazygit PrevPage ","                                         |
 | `v`  | Move to the Evolution list of the selected change, to open an earlier version | no lazyjj or lazygit key for evolog; jj evolog is the source |
+| `g`  | Move to the reset buttons of the selected commit                              | lazygit Commits ViewResetOptions "g"                         |
 | `.`  | Show the older page of commits                                                | lazygit NextPage "."                                         |
 
 ## Diff keys
