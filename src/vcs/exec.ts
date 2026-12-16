@@ -22,6 +22,8 @@ export interface CommandOptions {
   readonly maxOutputBytes?: number;
   /** Aborting kills the command, or prevents it from starting if it has not yet. */
   readonly signal?: AbortSignal;
+  /** Bytes written to the command's standard input. Absent means no input. */
+  readonly stdin?: Uint8Array;
 }
 
 /** Result of one spawned command. */
@@ -90,6 +92,7 @@ const GIT_READ_SUBCOMMANDS: ReadonlySet<string> = new Set([
   'rev-parse',
   'shortlog',
   'show',
+  'stash',
   'status',
   'symbolic-ref',
   'var',
@@ -115,6 +118,9 @@ function assertGitReadAllowed(args: readonly string[]): void {
   const rest = args.slice(1);
   if (subcommand === 'worktree' && rest[0] !== 'list') {
     throw new ReadOnlyViolation('git worktree: only "list" is allowed in read mode');
+  }
+  if (subcommand === 'stash' && rest[0] !== 'list') {
+    throw new ReadOnlyViolation('git stash: only "list" is allowed in read mode');
   }
   if (subcommand === 'config') {
     const form = rest[0] ?? '';
@@ -369,7 +375,7 @@ async function spawnUnlocked(
     proc = Bun.spawn({
       cmd: [...argv],
       env: childEnvironment(),
-      stdin: 'ignore',
+      stdin: options.stdin ?? 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
       signal: controller.signal,
@@ -429,6 +435,91 @@ export async function runJjRead(
   const argv: string[] = ['jj', ...JJ_GLOBAL_ARGS, '-R', workspacePath, ...args];
   // Paths in jj's output are relative to the workspace, so run it from there.
   return spawnCommand(argv, { cwd: workspacePath, ...options });
+}
+
+/**
+ * Write allowlist for git, separate from the read allowlist. Only the write
+ * gateway in src/writes may call runGitWrite. Each subcommand has a rule that
+ * rejects forms which force, discard unexpectedly or reach outside the repo.
+ */
+const GIT_WRITE_SUBCOMMANDS: ReadonlySet<string> = new Set([
+  'add',
+  'apply',
+  'branch',
+  'clean',
+  'commit',
+  'read-tree',
+  'reset',
+  'restore',
+  'rm',
+  'stash',
+  'switch',
+  'write-tree',
+]);
+
+/** Flags no write may pass: they skip checks or force a result the user did not confirm. */
+const FORBIDDEN_WRITE_FLAGS: ReadonlySet<string> = new Set(['--force', '--no-verify', '--exec']);
+
+function assertGitWriteAllowed(args: readonly string[]): void {
+  const subcommand = args[0];
+  if (subcommand === undefined || !GIT_WRITE_SUBCOMMANDS.has(subcommand)) {
+    throw new ReadOnlyViolation(`git ${subcommand ?? ''} is not allowed in write mode`);
+  }
+  const rest = args.slice(1);
+  const offender = rest.find((arg) => FORBIDDEN_WRITE_FLAGS.has(arg));
+  if (offender !== undefined) {
+    throw new ReadOnlyViolation(`git ${subcommand}: "${offender}" is not allowed`);
+  }
+  if (subcommand === 'branch' && rest.includes('-f')) {
+    throw new ReadOnlyViolation('git branch: -f is not allowed');
+  }
+  if (subcommand === 'add' && !rest.includes('--')) {
+    throw new ReadOnlyViolation('git add: paths must follow "--"');
+  }
+  if (subcommand === 'rm' && (!rest.includes('--') || !rest.includes('--cached'))) {
+    throw new ReadOnlyViolation('git rm: only --cached removal after "--" is allowed');
+  }
+  if (subcommand === 'clean' && (rest[0] !== '-f' || !rest.includes('--'))) {
+    throw new ReadOnlyViolation('git clean: only "-f -- paths" is allowed');
+  }
+  if (subcommand === 'branch' && rest[0] !== '-D' && rest[0]?.startsWith('-') === true) {
+    throw new ReadOnlyViolation('git branch: only creation and -D deletion are allowed');
+  }
+  if (subcommand === 'switch' && rest.some((arg) => arg.startsWith('-'))) {
+    throw new ReadOnlyViolation('git switch: options are not allowed in write mode');
+  }
+  if (subcommand === 'stash') {
+    const form = rest[0] ?? '';
+    if (!['push', 'pop', 'apply', 'drop', 'store', 'create'].includes(form)) {
+      throw new ReadOnlyViolation(`git stash: "${form}" is not allowed`);
+    }
+  }
+  if (subcommand === 'reset' && rest.some((arg) => arg === '--keep' || arg === '--merge')) {
+    throw new ReadOnlyViolation('git reset: only --soft, --mixed and --hard are allowed');
+  }
+  if (subcommand === 'restore' && !rest.includes('--')) {
+    throw new ReadOnlyViolation('git restore: paths must follow "--"');
+  }
+}
+
+/**
+ * Runs an allowlisted git write against an explicit repository. Callers must
+ * be the write gateway: this is the only path that can change repository state.
+ */
+export async function runGitWrite(
+  target: GitTarget,
+  args: readonly string[],
+  options: CommandOptions = {},
+): Promise<CommandResult> {
+  assertGitWriteAllowed(args);
+  const argv: string[] = ['git', ...GIT_GLOBAL_ARGS, `--git-dir=${target.gitDir}`];
+  if (target.worktreePath !== null) {
+    argv.push(`--work-tree=${target.worktreePath}`);
+  }
+  argv.push(...args);
+  // Run inside the worktree, so relative paths in git apply resolve against it.
+  const cwd = target.worktreePath === null ? {} : { cwd: target.worktreePath };
+  return spawnCommand(argv, { ...cwd, ...options });
 }
 
 /**
