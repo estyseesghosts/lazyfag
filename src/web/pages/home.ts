@@ -144,7 +144,7 @@ function ownershipCell(ownership: Ownership): RawHtml {
   const counts =
     counted > 0 ? `${ownership.mineCommits} mine, ${ownership.otherCommits} other` : '';
   return html`<span class="verdict" title="${ownership.reasons.join('; ')}">${verdictLabel(ownership.verdict)}</span>
-    <span class="evidence">${counts}</span>`;
+    <span class="evidence is-block">${counts}</span>`;
 }
 
 function remoteCell(repo: Repo): RawHtml {
@@ -160,19 +160,19 @@ function remoteCell(repo: Repo): RawHtml {
     );
   const extra =
     repo.remotes.length > 2 ? html`<span class="dim">+${repo.remotes.length - 2}</span>` : '';
-  return html`${shown}${extra}`;
+  return html`<div class="remote">${shown}${extra}</div>`;
 }
 
 function repoRow(row: RepoRow): RawHtml {
   const path = row.repo.worktreePath ?? row.repo.gitDir;
   const indent = row.depth > 0 ? html`<span class="indent" aria-hidden="true">└ </span>` : '';
   return html`<tr data-repo="${row.repo.id}">
-    <td class="repo-cell">
-      <div class="repo-name">${indent}<a data-list-item href="${repoHref(row.repo.id)}">${row.repo.id}</a> ${kindBadges(row.repo)}</div>
-      <div class="path">${path}</div>
+    <td class="repo-cell is-primary">
+      <div class="repo-name">${indent}<a data-list-item href="${repoHref(row.repo.id)}" title="${row.repo.id}">${row.repo.id}</a> ${kindBadges(row.repo)}</div>
+      <div class="path" title="${path}">${path}</div>
     </td>
-    <td>${remoteCell(row.repo)}</td>
-    <td>${ownershipCell(row.ownership)}</td>
+    <td class="is-wrap">${remoteCell(row.repo)}</td>
+    <td class="is-wrap">${ownershipCell(row.ownership)}</td>
     <td class="is-num" data-cell="size">${row.cells.size}</td>
     <td data-cell="build">${row.cells.build}</td>
     <td data-cell="activity">${row.cells.activity}</td>
@@ -253,7 +253,7 @@ export function renderHome(model: HomeModel, csrfToken: string, appearance: Appe
     { title: 'Repositories', csrfToken, scripts: ['keys', 'dashboard'], appearance },
     html`<main class="win is-key">
     <header class="frame">
-      <div class="title-row"><span>Repositories</span><span class="app"> — lazyfag</span></div>
+      <div class="title-row"><span>Repositories</span><span class="app">&nbsp;&mdash; lazyfag</span></div>
       ${toolbar(model)}
     </header>
     <div class="body">

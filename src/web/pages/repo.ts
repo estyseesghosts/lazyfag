@@ -121,7 +121,7 @@ function statusView(load: ViewLoad<StatusView>): RawHtml {
             <tbody>${data.changes.map(
               (change) => html`<tr>
                 <td class="verdict">${change.state}</td>
-                <td class="path">${change.oldPath === null ? change.path : `${change.oldPath} → ${change.path}`}</td>
+                <td class="path is-primary">${change.oldPath === null ? change.path : `${change.oldPath} → ${change.path}`}</td>
                 <td>${change.staged === null ? '' : change.staged ? 'yes' : 'no'}</td>
               </tr>`,
             )}</tbody>
@@ -136,6 +136,19 @@ function statusView(load: ViewLoad<StatusView>): RawHtml {
  * quiet "you" marker for the owner's own commits. Unpushed and conflict are muted words after the id,
  * so the commit column carries the state without a separate flags column.
  */
+/** What jj calls a change with no description. Shown in the secondary ink, as jj shows it. */
+const NO_DESCRIPTION = '(no description set)';
+
+/** A subject as plain text, for a title attribute. */
+function subjectText(subject: string): string {
+  return subject === '' ? NO_DESCRIPTION : subject;
+}
+
+/** A subject as the table shows it. An empty subject shows the placeholder in the dim ink. */
+function subjectHtml(subject: string): RawHtml {
+  return subject === '' ? html`<span class="dim">${NO_DESCRIPTION}</span>` : html`${subject}`;
+}
+
 function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): RawHtml {
   const selected = entry.id === model.selected;
   const href = repoViewHref(
@@ -145,9 +158,9 @@ function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): Ra
   );
   return html`<tr class="${selected ? 'is-selected' : ''}">
     <td class="graph-cell">${graphSvg(entry.graph)}</td>
-    <td class="subject"><a data-list-item href="${href}"${selected ? raw(' aria-current="true"') : ''}>${entry.subject}</a>${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
+    <td class="subject is-primary"><a data-list-item href="${href}" title="${subjectText(entry.subject)}"${selected ? raw(' aria-current="true"') : ''}>${subjectHtml(entry.subject)}</a>${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
     <td>${entry.authorName}${entry.mine ? html` <span class="muted">you</span>` : ''}</td>
-    <td class="mono">${entry.changeId ?? entry.shortId}${entry.unpushed ? html` <span class="muted">not pushed</span>` : ''}${entry.conflict ? html` <span class="muted">conflict</span>` : ''}</td>
+    <td class="mono is-wrap">${entry.changeId ?? entry.shortId}${entry.unpushed ? html` <span class="muted">not pushed</span>` : ''}${entry.conflict ? html` <span class="muted">conflict</span>` : ''}</td>
     <td>${formatAge(entry.timeUnix, nowMs)}</td>
   </tr>`;
 }
@@ -337,7 +350,7 @@ function operationRow(entry: OperationEntry, nowMs: number): RawHtml {
   return html`<tr class="${entry.current ? 'is-current' : ''}">
     <td class="mono">${entry.id}</td>
     <td>${formatAge(entry.timeUnix, nowMs)}</td>
-    <td>${entry.description}${entry.current ? html` <span class="badge">current</span>` : ''}</td>
+    <td class="is-primary">${entry.description}${entry.current ? html` <span class="badge">current</span>` : ''}</td>
   </tr>`;
 }
 
@@ -368,7 +381,7 @@ function worktreesView(model: RepoWindowModel): RawHtml {
     <tbody>${model.worktrees.map(
       (worktree) => html`<tr>
         <td>${worktree.label}</td>
-        <td class="path">${worktree.path ?? 'workspace root'}</td>
+        <td class="path is-primary" title="${worktree.path ?? 'workspace root'}">${worktree.path ?? 'workspace root'}</td>
         <td class="muted">${[worktree.locked ? 'locked' : '', worktree.prunable ? 'prunable' : ''].filter((item) => item !== '').join(' · ')}</td>
       </tr>`,
     )}</tbody>
@@ -664,7 +677,7 @@ function refRow(ref: RefEntry, writable: boolean): RawHtml {
   const track =
     ref.ahead === null || ref.behind === null ? '' : `ahead ${ref.ahead}, behind ${ref.behind}`;
   const cells = html`<td>${ref.kind}</td>
-    <td class="mono">${ref.name}${ref.current ? ' (current)' : ''}</td>
+    <td class="mono is-primary">${ref.name}${ref.current ? ' (current)' : ''}</td>
     <td class="mono">${ref.target}</td>
     <td>${track}</td>${writable ? (ref.kind === 'branch' ? branchActions(ref) : html`<td></td>`) : ''}`;
   if (writable && ref.kind === 'branch') {
@@ -695,7 +708,7 @@ function stashActions(index: number): RawHtml {
 
 /** One stash row. In a writable repository it takes keyboard focus and offers its actions. */
 function stashRow(entry: StashEntry, writable: boolean): RawHtml {
-  const cells = html`<td class="mono">stash@{${entry.index}}</td><td>${entry.message}</td>${writable ? stashActions(entry.index) : ''}`;
+  const cells = html`<td class="mono">stash@{${entry.index}}</td><td class="is-primary">${entry.message}</td>${writable ? stashActions(entry.index) : ''}`;
   if (writable) {
     return html`<tr data-ref-row data-list-item tabindex="-1">${cells}</tr>`;
   }
@@ -803,7 +816,7 @@ export function renderRepoWindow(
     <header class="frame">
       <div class="title-row">
         <h1>${model.repo.id} <span class="badge">${model.vcs}</span></h1>
-        <a class="back" href="/">Repositories</a>
+        <span class="app">&nbsp;&mdash; <a href="/">lazyfag</a></span>
       </div>
       ${writable && model.view === 'status' ? writeToolbar(model.repo.id) : ''}
     </header>
@@ -825,8 +838,8 @@ export function renderRepoWindow(
     <div class="notice-slot" id="notices" aria-live="polite"></div>
     <footer class="status">
       ${footerState}
-      <span>${model.repo.worktreePath ?? model.repo.gitDir}</span>
-      <span class="seg-right">${model.writeRefusal ?? 'Writes go through lazyfag'}</span>
+      <span class="seg">${model.repo.worktreePath ?? model.repo.gitDir}</span>
+      <span class="seg seg-right">${model.writeRefusal ?? 'Writes go through lazyfag'}</span>
     </footer>
   </main>
   ${renderHelp(helpScopes(model), model.vcs)}`,

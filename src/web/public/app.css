@@ -13,6 +13,17 @@ body {
   font: 400 13px / 18px var(--font-sans);
 }
 
+/* Links take the link token, never the browser's visited purple. Rows and sources override this. */
+a,
+a:visited {
+  color: var(--link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
 /* Window and frame */
 
 .win {
@@ -61,9 +72,22 @@ body {
   padding: 0 12px;
 }
 
+.title-row h1 {
+  font: inherit;
+  margin: 0;
+}
+
 .title-row .app {
   color: var(--ink-muted);
   font-weight: 400;
+}
+
+.title-row .app a {
+  color: var(--ink-muted);
+}
+
+.title-row .app a:hover {
+  text-decoration: underline;
 }
 
 .toolbar {
@@ -204,10 +228,12 @@ body {
 
 /* Tables */
 
+/* Columns size to their content. Only a column marked is-primary takes the width left over, and the
+   is-wrap cells may break onto a second line. Rows stay 26px until a wrapped cell needs more. */
 .table {
   border-collapse: collapse;
   font: 400 13px / 18px var(--font-sans);
-  table-layout: fixed;
+  table-layout: auto;
   width: 100%;
 }
 
@@ -225,11 +251,25 @@ body {
 
 .table td {
   height: 26px;
-  overflow: hidden;
   padding: 0 8px;
-  text-overflow: ellipsis;
   vertical-align: middle;
   white-space: nowrap;
+}
+
+.table td.is-primary {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Breaks only at spaces, so an id keeps its width and never splits mid-word. */
+.table td.is-wrap {
+  white-space: normal;
+}
+
+/* A remote is capped at about sixteen characters, so it cannot take the width the repository name needs. */
+.remote {
+  max-width: 16em;
+  overflow-wrap: anywhere;
 }
 
 .table tbody tr:hover td {
@@ -245,11 +285,18 @@ body {
   padding-top: 4px;
 }
 
+/* Inline flow, so the tree indent, the name and the kind badges wrap like text. A badge never splits. */
 .repo-name {
-  align-items: baseline;
-  display: flex;
   font-weight: 600;
-  gap: 6px;
+}
+
+.repo-name a {
+  overflow-wrap: anywhere;
+}
+
+.repo-name .badge {
+  margin-left: 6px;
+  vertical-align: 1px;
 }
 
 .empty a {
@@ -274,8 +321,7 @@ body {
 .path {
   color: var(--ink-dim);
   font: 400 11px / 14px var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .indent {
@@ -290,6 +336,12 @@ body {
 .evidence {
   color: var(--ink-dim);
   font: 400 11px / 14px var(--font-mono);
+}
+
+/* Evidence under a verdict sits on its own line and wraps rather than truncating. */
+.evidence.is-block {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .dim {
@@ -310,9 +362,11 @@ body {
   box-sizing: border-box;
   color: var(--ink-muted);
   display: inline-flex;
+  flex: none;
   font: 500 11px / 14px var(--font-mono);
   height: 16px;
   padding: 0 5px;
+  white-space: nowrap;
 }
 
 .empty {
@@ -453,8 +507,22 @@ body {
   fill: var(--ink);
 }
 
+/* A subject wraps to two lines and then ends in an ellipsis; its full text is in the title attribute. */
 .subject {
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.subject a {
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.subject a:hover {
+  text-decoration: underline;
 }
 
 .pager {
