@@ -39,13 +39,13 @@ function layoutRow(before: Lanes, commit: GraphCommit): { row: GraphRow; after: 
   const segments: GraphSegment[] = [];
   const after: Lanes = [...before];
 
-  // Lanes that were waiting for this commit converge on it.
+  // Lanes that were waiting for this commit converge on it. The commit's own lane gets an
+  // 'in' too: without it the line from the row above never reaches the node, and a
+  // straight history draws only stubs below each dot.
   for (let lane = 0; lane < before.length; lane += 1) {
     if (before[lane] === commit.id) {
       after[lane] = null;
-      if (lane !== column) {
-        segments.push({ kind: 'in', from: lane, to: column });
-      }
+      segments.push({ kind: 'in', from: lane, to: column });
     } else if (before[lane] !== null) {
       segments.push({ kind: 'pass', from: lane, to: lane });
     }

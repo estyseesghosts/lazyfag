@@ -11,8 +11,13 @@ describe('layoutGraph', () => {
     const rows = layoutGraph([commit('c', 'b'), commit('b', 'a'), commit('a')]);
     expect(rows.map((row) => row.column)).toEqual([0, 0, 0]);
     expect(rows.map((row) => row.width)).toEqual([1, 1, 1]);
-    expect(rows[1]?.segments).toEqual([{ kind: 'out', from: 0, to: 0 }]);
-    expect(rows[2]?.segments).toEqual([]);
+    // Each row draws the line from the row above into its node, then the line down to its parent.
+    expect(rows[0]?.segments).toEqual([{ kind: 'out', from: 0, to: 0 }]);
+    expect(rows[1]?.segments).toEqual([
+      { kind: 'in', from: 0, to: 0 },
+      { kind: 'out', from: 0, to: 0 },
+    ]);
+    expect(rows[2]?.segments).toEqual([{ kind: 'in', from: 0, to: 0 }]);
   });
 
   test('a merge opens a second lane for its second parent and joins it back', () => {
@@ -30,15 +35,17 @@ describe('layoutGraph', () => {
     ]);
     // While a is drawn, lane 1 is still waiting for b and passes straight down.
     expect(rows[1]?.segments).toEqual([
+      { kind: 'in', from: 0, to: 0 },
       { kind: 'pass', from: 1, to: 1 },
       { kind: 'out', from: 0, to: 0 },
     ]);
     // b rejoins the lane that already waits for the root.
     expect(rows[2]?.segments).toEqual([
       { kind: 'pass', from: 0, to: 0 },
+      { kind: 'in', from: 1, to: 1 },
       { kind: 'out', from: 1, to: 0 },
     ]);
-    expect(rows[3]?.segments).toEqual([]);
+    expect(rows[3]?.segments).toEqual([{ kind: 'in', from: 0, to: 0 }]);
   });
 
   test('a history with no shared ancestor opens a second lane for its tip', () => {

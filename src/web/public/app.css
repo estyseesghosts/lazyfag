@@ -445,7 +445,7 @@ body {
 }
 
 .graph .lane {
-  stroke: var(--structure);
+  stroke: var(--ink-muted);
   stroke-width: 1.5;
 }
 
