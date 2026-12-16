@@ -9,8 +9,24 @@ import { join } from 'node:path';
 /** Directory name of the evolving repository under the fixture root. */
 export const EVOLVING_REPO = 'evo-jj';
 
-/** The file's content at each rewrite, in order. The last step is the current version. */
-const STEPS: readonly string[] = ['a\n', 'a\nb\n', 'a\nb\nc\n', 'a\nb\nc\nd\n'];
+/** One rewrite: the file's content after it, or null for a description-only rewrite, and the description. */
+interface Step {
+  readonly content: string | null;
+  readonly description: string;
+}
+
+/**
+ * The rewrites in order. The third step only changes the description, so its
+ * predecessor's interdiff to it changes no file, which the Evolution list hides.
+ * The last step is the current version.
+ */
+const STEPS: readonly Step[] = [
+  { content: 'a\n', description: 'evolving v1' },
+  { content: 'a\nb\n', description: 'evolving v2' },
+  { content: null, description: 'evolving v2, reworded' },
+  { content: 'a\nb\nc\n', description: 'evolving v3' },
+  { content: 'a\nb\nc\nd\n', description: 'evolving v4' },
+];
 
 async function jj(cwd: string, args: readonly string[]): Promise<void> {
   const proc = Bun.spawn({
@@ -31,9 +47,11 @@ export async function buildEvolvingRepo(root: string): Promise<string> {
   const repo = join(root, EVOLVING_REPO);
   await mkdir(repo, { recursive: true });
   await jj(repo, ['git', 'init']);
-  for (const [index, content] of STEPS.entries()) {
-    await Bun.write(join(repo, 'f.txt'), content);
-    await jj(repo, ['describe', '-m', `evolving v${index + 1}`]);
+  for (const step of STEPS) {
+    if (step.content !== null) {
+      await Bun.write(join(repo, 'f.txt'), step.content);
+    }
+    await jj(repo, ['describe', '-m', step.description]);
   }
   return repo;
 }

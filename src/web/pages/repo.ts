@@ -151,10 +151,11 @@ function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): Ra
 
 /** The inspector beside the log: the selected commit's message, its size and its parent. */
 /**
- * The Evolution list for a jj change: its earlier versions, newest first. Each
- * links to the interdiff from that version to the one after it, which is the
- * next-newer entry. The list is linear: a change with divergent or merged
- * versions shows the chain the evolog returns, one entry after another.
+ * The Evolution list for a jj change: its earlier versions, newest first, minus
+ * the ones that change no file (the server decides, in loadEvolutionSteps). Each
+ * links to the interdiff from that version to the one that replaced it. The list
+ * is linear: a change with divergent or merged versions shows the chain the
+ * evolog returns, one entry after another.
  */
 function evolutionSection(model: RepoWindowModel, nowMs: number): RawHtml {
   const load = model.evolution;
@@ -164,19 +165,18 @@ function evolutionSection(model: RepoWindowModel, nowMs: number): RawHtml {
   if (load.data === null) {
     return html`<section class="evolution" aria-label="Evolution"><h3 class="inspector-subhead">Evolution</h3>${errorBlock(load)}</section>`;
   }
-  const versions = load.data;
-  const earlier = versions.slice(1);
-  if (earlier.length === 0) {
+  const steps = load.data;
+  if (steps.length === 0) {
     return html`<section class="evolution" aria-label="Evolution"><h3 class="inspector-subhead">Evolution</h3><p class="evidence">No earlier versions.</p></section>`;
   }
   return html`<section class="evolution" aria-label="Evolution">
     <h3 class="inspector-subhead">Evolution</h3>
-    <ul class="evolution-list">${earlier.map((older, index) => {
-      const newer = versions[index];
+    <ul class="evolution-list">${steps.map((step) => {
+      const older = step.version;
       const href = repoViewHref(
         model.repo.id,
         'diff',
-        `?rev=${encodeURIComponent(newer?.commitId ?? '')}&from=${encodeURIComponent(older.commitId)}`,
+        `?rev=${encodeURIComponent(step.newerCommitId)}&from=${encodeURIComponent(older.commitId)}`,
       );
       return html`<li><a class="evolution-link" data-evolution-item href="${href}"><span class="mono">${older.commitId.slice(0, 7)}</span> <span class="muted">${formatSince(older.timeUnix * 1000, nowMs)}</span><br><span>${older.operationDescription}</span></a></li>`;
     })}</ul>

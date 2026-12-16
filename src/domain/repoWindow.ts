@@ -6,7 +6,7 @@ import type {
   ComposerView,
   DiffFile,
   DiffListEntry,
-  EvologEntry,
+  EvolutionStep,
   LogPage,
   OperationEntry,
   RefEntry,
@@ -69,7 +69,7 @@ export interface RepoWindowModel {
   readonly selected: string | null;
   readonly commit: ViewLoad<CommitDetail> | null;
   /** The earlier versions of the selected jj change, newest first. Null outside jj or without a change. */
-  readonly evolution: ViewLoad<EvologEntry[]> | null;
+  readonly evolution: ViewLoad<EvolutionStep[]> | null;
   readonly diff: ViewLoad<DiffView>;
   readonly refs: ViewLoad<RefEntry[]>;
   /** The stash entries of a git repository, newest first. Empty data for jj, which has no stash. */

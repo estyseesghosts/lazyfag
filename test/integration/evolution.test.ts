@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import type { AppConfig } from '../../src/config.ts';
 import { handleRequest } from '../../src/server/routes.ts';
 import { type AppState, createState, refreshOwnership } from '../../src/server/state.ts';
-import { readJjEvolog, readJjLog } from '../../src/vcs/jj/views.ts';
+import { readJjEvolog, readJjInterdiffList, readJjLog } from '../../src/vcs/jj/views.ts';
 import { buildEvolvingRepo, EVOLVING_REPO } from '../fixtures/evolution.ts';
 
 const PORT = 7794;
@@ -77,16 +77,47 @@ describe('evolution of a rewritten jj change', () => {
     expect([...times].sort((a, b) => b - a)).toEqual(times);
   });
 
-  test('the log inspector lists each earlier version, with an interdiff link to its successor', async () => {
+  test('the log inspector lists earlier versions that change files, each with an interdiff link', async () => {
     const versions = await readJjEvolog(repo, changeId, 100, { signal: signal() });
     const markup = await (await handleRequest(get(`/repos/${EVOLVING_REPO}/log`), state)).text();
     expect(markup).toContain('aria-label="Evolution"');
     const items = markup.match(/data-evolution-item/g) ?? [];
-    expect(items.length).toBe(versions.length - 1);
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThan(versions.length - 1);
+    // The newest earlier version is always listed, with its link to the current version.
     const older = versions[1]?.commitId ?? '';
     const newer = versions[0]?.commitId ?? '';
     expect(markup).toContain(`href="/repos/${EVOLVING_REPO}/diff?rev=${newer}&amp;from=${older}"`);
     expect(markup).toContain('describe commit');
+  });
+
+  test('a description-only rewrite is hidden: its predecessor changes no file', async () => {
+    const versions = await readJjEvolog(repo, changeId, 100, { signal: signal() });
+    // The version described "evolving v2" holds the same tree as "evolving v2, reworded" after it.
+    const predecessor = versions.find(
+      (version) =>
+        version.subject === 'evolving v2' && version.operationDescription === 'describe commit',
+    );
+    const successor = versions.find(
+      (version) =>
+        version.subject === 'evolving v2, reworded' &&
+        version.operationDescription === 'describe commit',
+    );
+    expect(predecessor).toBeDefined();
+    expect(successor).toBeDefined();
+    const interdiff = await readJjInterdiffList(
+      repo,
+      predecessor?.commitId ?? '',
+      successor?.commitId ?? '',
+      { signal: signal() },
+    );
+    expect(interdiff).toEqual([]);
+
+    const markup = await (await handleRequest(get(`/repos/${EVOLVING_REPO}/log`), state)).text();
+    expect(markup).not.toContain(`from=${predecessor?.commitId ?? ''}"`);
+    // The version before the edit that follows it is still listed, so the list shows real edits.
+    const edited = versions.find((version) => version.subject === 'evolving v3');
+    expect(markup).toContain(`from=${edited?.commitId ?? ''}"`);
   });
 
   test('an interdiff view compares an earlier version with its successor', async () => {

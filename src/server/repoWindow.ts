@@ -11,6 +11,7 @@ import type {
   DiffFile,
   DiffListEntry,
   EvologEntry,
+  EvolutionStep,
   FileChange,
   StagingHunk,
   StagingSide,
@@ -147,6 +148,38 @@ export function splitMessage(message: string): { subject: string; body: string }
   return { subject, body: rest.join('\n').replace(/^\n+/, '') };
 }
 
+/**
+ * The Evolution list of one jj change: its earlier versions, newest first, minus
+ * the ones whose interdiff to their successor changes no file. Two stay always:
+ * the newest earlier version, so the list starts at the last edit, and the
+ * oldest, so a change with real edits never shows an empty list. Hidden
+ * versions cost one interdiff each here and nothing in the browser.
+ */
+async function loadEvolutionSteps(
+  workspace: string,
+  changeId: string,
+  options: { signal: AbortSignal },
+): Promise<EvolutionStep[]> {
+  const versions = await readJjEvolog(workspace, changeId, EVOLOG_LIMIT, options);
+  const oldest = versions.length - 1;
+  const steps: EvolutionStep[] = [];
+  for (let index = 1; index <= oldest; index += 1) {
+    const version = versions[index];
+    const newer = versions[index - 1];
+    if (version === undefined || newer === undefined) {
+      continue;
+    }
+    const keep =
+      index === 1 ||
+      index === oldest ||
+      (await readJjInterdiffList(workspace, version.commitId, newer.commitId, options)).length > 0;
+    if (keep) {
+      steps.push({ version, newerCommitId: newer.commitId });
+    }
+  }
+  return steps;
+}
+
 /** Reads the window's data for one view. Only the requested view is read, so a window opens fast. */
 export async function loadRepoWindow(
   state: AppState,
@@ -221,7 +254,7 @@ export async function loadRepoWindow(
   const changeId = commit?.data?.changeId ?? null;
   const evolution =
     vcs === 'jj' && changeId !== null
-      ? await attempt(() => readJjEvolog(workspace, changeId, EVOLOG_LIMIT, options))
+      ? await attempt(() => loadEvolutionSteps(workspace, changeId, options))
       : null;
   const figures = state.monitor.figures(repo.id);
   return {

@@ -173,6 +173,15 @@ export interface EvologEntry {
   readonly operationDescription: string;
 }
 
+/**
+ * One earlier version shown in the Evolution list, with the version that
+ * replaced it. The interdiff link runs from `version` to `newerCommitId`.
+ */
+export interface EvolutionStep {
+  readonly version: EvologEntry;
+  readonly newerCommitId: string;
+}
+
 /** Which side of the git index the staging view shows. */
 export type StagingSide = 'unstaged' | 'staged';
 

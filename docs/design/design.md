@@ -326,9 +326,14 @@ the log inspector (section 4.4), which is shown for jj repositories only.
 - Interdiff: choosing a version opens the diff view (section 4.5) with a note
   that it is an interdiff from the earlier version to the next newer one. The
   file list and patch then show the change between those two versions.
-- Versions whose successor changes no file content show "No changed files."
-  This is correct, because jj records snapshot and description-only versions
-  in the evolog.
+- Versions that change no file are hidden. A version is hidden when its
+  interdiff to the version after it lists no changed files. That covers
+  snapshot-only and description-only rewrites, which jj records in the evolog.
+  The server applies the rule, so hidden entries cost the browser nothing. Two
+  versions always stay: the newest earlier version, so the list starts at the
+  last edit, and the oldest, so a change with real edits never shows an empty
+  list. The "No changed files." note still appears when the interdiff view is
+  opened for a hidden pair by hand.
 
 ### Branches, stashes and reset
 

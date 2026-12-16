@@ -164,7 +164,9 @@ files, and a patch at 4000 lines per file. Each command's output is capped.
 
 `GET /api/repos/<id>/evolog?change=<id>` returns a jj change's evolog as JSON.
 In a jj log, the inspector's Evolution list shows the change's earlier versions,
-newest first, with the operation that wrote each. Each links to the interdiff
+newest first, with the operation that wrote each. Versions whose interdiff to
+the next newer version changes no file are left out, except the newest and the
+oldest earlier version; the server filters them (`loadEvolutionSteps`). Each links to the interdiff
 from that version to the next newer one (`/repos/<id>/diff?rev=<newer>&from=<older>`),
 read through `jj interdiff`. Pressing `v` in the log moves focus to that list.
 The list is linear: it follows the evolog's order and does not draw a graph of
