@@ -1,9 +1,11 @@
 /**
  * Mutating HTTP routes. Every one is POST, checked for origin, JSON body and
- * the CSRF token before it runs, and every repository change goes through the
- * write gateway. GET never reaches this module.
+ * the CSRF token before it runs. Repository changes go through the write
+ * gateway; the one preference route changes only a cookie. GET never reaches
+ * this module.
  */
 import type { Repo } from '../domain/repo.ts';
+import { appearanceSetCookie, parseAppearance } from '../web/appearance.ts';
 import { InvalidOperation, parseDescriptor } from '../writes/descriptors.ts';
 import { RefusedOperation, StaleOperation } from '../writes/operations.ts';
 import { jsonResponse, textResponse } from './respond.ts';
@@ -18,6 +20,7 @@ export const WRITE_ROUTES: readonly RegExp[] = [
   /^\/api\/repos\/([^/]+)\/operations$/,
   /^\/api\/repos\/([^/]+)\/undo$/,
   /^\/api\/monitor\/(rescan|measure|build-dirs)$/,
+  /^\/api\/preferences\/appearance$/,
 ];
 
 /** True when the path is a known mutating route, whatever the repository. */
@@ -109,6 +112,27 @@ async function repoWrite(
   }
 }
 
+/** Stores the Appearance choice in a cookie, so every later page renders with it. */
+async function setAppearance(request: Request): Promise<Response> {
+  try {
+    const body = await readJsonBody(request);
+    const value =
+      typeof body === 'object' && body !== null && 'appearance' in body
+        ? body.appearance
+        : undefined;
+    const appearance = parseAppearance(value);
+    if (appearance === null) {
+      throw new InvalidOperation('appearance must be system, light or dark');
+    }
+    return jsonResponse({ appearance }, 200, { 'Set-Cookie': appearanceSetCookie(appearance) });
+  } catch (error) {
+    if (error instanceof InvalidOperation) {
+      return jsonResponse({ error: error.message }, 400);
+    }
+    throw error;
+  }
+}
+
 function monitorAction(state: AppState, action: string): Response {
   if (action === 'rescan') {
     state.monitor.requestScan();
@@ -137,6 +161,9 @@ export async function handleWrite(request: Request, url: URL, state: AppState): 
   const undo = /^\/api\/repos\/([^/]+)\/undo$/.exec(url.pathname);
   if (undo !== null) {
     return repoWrite(request, state, decodeURIComponent(undo[1] ?? ''), 'undo');
+  }
+  if (url.pathname === '/api/preferences/appearance') {
+    return setAppearance(request);
   }
   const monitor = /^\/api\/monitor\/(rescan|measure|build-dirs)$/.exec(url.pathname);
   if (monitor !== null) {

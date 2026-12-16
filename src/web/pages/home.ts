@@ -5,6 +5,7 @@
  */
 import type { Ownership } from '../../domain/ownership.ts';
 import type { Repo } from '../../domain/repo.ts';
+import type { Appearance } from '../appearance.ts';
 import type { RepoCells } from '../cells.ts';
 import { formatSince } from '../format.ts';
 import { html, type RawHtml } from '../html.ts';
@@ -186,6 +187,7 @@ function toolbar(model: HomeModel): RawHtml {
     <button type="button" class="tool" data-monitor="build-dirs">Build dirs</button>
     <span class="tool-sep" aria-hidden="true"></span>
     <span class="spacer"></span>
+    <a class="tool" href="/preferences">Preferences</a>
     ${filterField(model.filter)}
   </div>`;
 }
@@ -246,9 +248,9 @@ function statusLine(model: HomeModel): RawHtml {
 }
 
 /** Renders the dashboard inside the shared page shell. Pure: all data comes from the model. */
-export function renderHome(model: HomeModel, csrfToken: string): RawHtml {
+export function renderHome(model: HomeModel, csrfToken: string, appearance: Appearance): RawHtml {
   return renderPage(
-    { title: 'Repositories', csrfToken, scripts: ['keys', 'dashboard'] },
+    { title: 'Repositories', csrfToken, scripts: ['keys', 'dashboard'], appearance },
     html`<main class="win is-key">
     <header class="frame">
       <div class="title-row"><span>Repositories</span><span class="app"> — lazyfag</span></div>

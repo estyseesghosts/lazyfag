@@ -440,4 +440,70 @@ describe('browser', () => {
     },
     SHORT_TIMEOUT,
   );
+
+  for (const choice of ['system', 'light', 'dark'] as const) {
+    for (const system of ['dark', 'light'] as const) {
+      test(
+        `the Appearance ${choice} with a ${system} system paints the matching tokens on the first load`,
+        async () => {
+          const context = await browser.newContext({ colorScheme: system });
+          await context.addCookies([{ name: 'lazyfag-appearance', value: choice, url: base }]);
+          const page = await context.newPage();
+          const errors: string[] = [];
+          page.on('pageerror', (error) => errors.push(error.message));
+          try {
+            await page.goto(`${base}/`);
+            await page.waitForSelector('.frame', { state: 'visible' });
+            const painted =
+              choice === 'light' || (choice === 'system' && system === 'light') ? 'light' : 'dark';
+            const facts = await page.evaluate(() => ({
+              appearance: document.documentElement.getAttribute('data-appearance'),
+              background: getComputedStyle(document.body).backgroundColor,
+              frame: getComputedStyle(document.querySelector('.frame') as Element).backgroundColor,
+            }));
+            expect(facts.appearance).toBe(choice);
+            expect(facts.background).toBe(EXPECTED[painted].content);
+            expect(facts.frame).toBe(EXPECTED[painted].frame);
+            expect(errors).toEqual([]);
+          } finally {
+            await context.close();
+          }
+        },
+        SHORT_TIMEOUT,
+      );
+    }
+  }
+
+  test(
+    'the Appearance control saves the choice, applies it at once, and keeps it on reload',
+    async () => {
+      const { context, page, errors } = await open('dark', '/preferences');
+      try {
+        await page.waitForSelector('input[name="appearance"][value="dark"]', { state: 'attached' });
+        await page.locator('label.seg-item', { hasText: 'Light' }).click();
+        await page.waitForFunction(
+          () => document.documentElement.getAttribute('data-appearance') === 'light',
+        );
+        const chosen = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+        expect(chosen).toBe(EXPECTED.light.content);
+
+        await page.reload();
+        await page.waitForSelector('.frame', { state: 'visible' });
+        const after = await page.evaluate(() => ({
+          appearance: document.documentElement.getAttribute('data-appearance'),
+          background: getComputedStyle(document.body).backgroundColor,
+          checked: document
+            .querySelector('input[name="appearance"]:checked')
+            ?.getAttribute('value'),
+        }));
+        expect(after.appearance).toBe('light');
+        expect(after.background).toBe(EXPECTED.light.content);
+        expect(after.checked).toBe('light');
+        expect(errors).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    },
+    SHORT_TIMEOUT,
+  );
 });

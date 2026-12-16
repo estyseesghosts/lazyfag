@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import type { Repo } from '../domain/repo.ts';
 import { REPO_VIEWS, type RepoView } from '../domain/repoWindow.ts';
 import { isJjChangeId } from '../vcs/revision.ts';
+import { appearanceFromCookieHeader } from '../web/appearance.ts';
 import { renderHome } from '../web/pages/home.ts';
+import { renderPreferences } from '../web/pages/preferences.ts';
 import { renderRepoWindow } from '../web/pages/repo.ts';
 import { dashboardModel, parseDashboardFilter } from './dashboard.ts';
 import { handleEvents } from './events.ts';
@@ -23,6 +25,7 @@ const ASSETS: Readonly<Record<string, { readonly file: string; readonly type: st
   '/assets/dashboard.js': { file: 'dashboard.js', type: 'text/javascript; charset=utf-8' },
   '/assets/keys.js': { file: 'keys.js', type: 'text/javascript; charset=utf-8' },
   '/assets/writes.js': { file: 'writes.js', type: 'text/javascript; charset=utf-8' },
+  '/assets/preferences.js': { file: 'preferences.js', type: 'text/javascript; charset=utf-8' },
   '/assets/fonts/Geist-VariableFont_wght.ttf': {
     file: 'fonts/Geist-VariableFont_wght.ttf',
     type: 'font/ttf',
@@ -60,9 +63,14 @@ async function route(request: Request, url: URL, state: AppState): Promise<Respo
     }
     return handleEvents(request, state);
   }
+  // The appearance cookie is read on every page, so the root element carries it on the first paint.
+  const appearance = appearanceFromCookieHeader(request.headers.get('cookie'));
   if (url.pathname === '/') {
     const model = dashboardModel(state, parseDashboardFilter(url), Date.now());
-    return htmlResponse(renderHome(model, state.csrfToken).markup);
+    return htmlResponse(renderHome(model, state.csrfToken, appearance).markup);
+  }
+  if (url.pathname === '/preferences') {
+    return htmlResponse(renderPreferences(appearance, state.csrfToken).markup);
   }
   const windowMatch = /^\/repos\/([^/]+)\/([a-z]+)$/.exec(url.pathname);
   if (windowMatch !== null) {
@@ -74,7 +82,7 @@ async function route(request: Request, url: URL, state: AppState): Promise<Respo
       return textResponse('Not found', 404);
     }
     const model = await loadRepoWindow(state, repo, view, parseRepoWindowQuery(url));
-    return htmlResponse(renderRepoWindow(model, Date.now(), state.csrfToken).markup);
+    return htmlResponse(renderRepoWindow(model, Date.now(), state.csrfToken, appearance).markup);
   }
   const evologMatch = /^\/api\/repos\/([^/]+)\/evolog$/.exec(url.pathname);
   if (evologMatch !== null) {

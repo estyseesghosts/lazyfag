@@ -231,6 +231,17 @@ localhost, with one run each of five. A commit took a median of 40 ms (runs of
 37 to 43 ms). Staging one hunk took a median of 25 ms, with runs of 12 to 47 ms.
 The two slowest stage runs came first, while the process was still warming up.
 
+## Preferences
+
+`GET /preferences` renders the Preferences window, whose one setting is
+Appearance: System, Light or Dark. The choice is a cookie named
+`lazyfag-appearance`, and every page renders it on the root element as
+`data-appearance`, so the first paint already has the right tokens. System,
+the default and the cookie's absence, follows `prefers-color-scheme`.
+`POST /api/preferences/appearance` stores a choice. It is a mutating route, so
+it needs the CSRF token and the loopback origin like every other POST, and it
+changes only the cookie.
+
 ## Cache
 
 Ownership scans and monitoring figures are cached under `~/.cache/lazyfag`. A

@@ -18,6 +18,7 @@ import type {
   StagingView,
   StatusView,
 } from '../../domain/views.ts';
+import type { Appearance } from '../appearance.ts';
 import { formatAge } from '../format.ts';
 import { html, type RawHtml, raw } from '../html.ts';
 import { renderHelp } from './help.ts';
@@ -555,6 +556,7 @@ export function renderRepoWindow(
   model: RepoWindowModel,
   nowMs: number,
   csrfToken: string,
+  appearance: Appearance,
 ): RawHtml {
   const writable = model.writeRefusal === null && model.vcs === 'git';
   const repoViews = REPOSITORY_VIEWS.map((view) => sourceLink(model, view));
@@ -570,6 +572,7 @@ export function renderRepoWindow(
       title: `${model.repo.id}, ${VIEW_LABELS[model.view]}`,
       csrfToken,
       scripts: ['keys', 'writes'],
+      appearance,
     },
     html`<main class="win is-key">
     <header class="frame">

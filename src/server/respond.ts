@@ -35,10 +35,18 @@ export function htmlResponse(markup: string, status = 200): Response {
 }
 
 /** JSON response for the API routes. */
-export function jsonResponse(value: unknown, status = 200): Response {
+export function jsonResponse(
+  value: unknown,
+  status = 200,
+  headers: Readonly<Record<string, string>> = {},
+): Response {
   return new Response(JSON.stringify(value), {
     status,
-    headers: { ...SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8' },
+    headers: {
+      ...SECURITY_HEADERS,
+      'Content-Type': 'application/json; charset=utf-8',
+      ...headers,
+    },
   });
 }
 

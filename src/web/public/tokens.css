@@ -1,8 +1,10 @@
 /*
  * Geist Phosphor design tokens, from docs/design/design.md section 1 and the
  * mockup in docs/design/mockups.html. Dark is the default. Light applies when
- * the browser asks for it through prefers-color-scheme. The design defines no
- * stored override, so none is offered.
+ * the system asks for it through prefers-color-scheme, unless the Appearance
+ * preference says otherwise. The server writes the preference to the root
+ * element as data-appearance: "system" (the default) follows the system,
+ * "light" and "dark" override it. See docs/design/design.md, owner addendum.
  */
 
 /* Fonts, served same-origin under the page's font-src 'self' policy. */
@@ -23,9 +25,10 @@
   font-display: swap;
 }
 
-/* Geist Dark */
+/* Geist Dark: the default, and the look of data-appearance="dark". */
 
-:root {
+:root,
+:root[data-appearance="dark"] {
   color-scheme: dark;
   --font-sans: "Geist", system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;
@@ -87,10 +90,10 @@
   --light-ring: none;
 }
 
-/* Geist Light */
+/* Geist Light: when the system asks for light and the preference does not say dark. */
 
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-appearance="dark"]) {
     color-scheme: light;
     --content: #fff;
     --sidebar: #fff;
@@ -144,4 +147,61 @@
     --shadow-floating: 0 12px 32px rgb(0 0 0 / 18%);
     --light-ring: 0 0 0 1.5px rgb(0 0 0 / 25%);
   }
+}
+
+/* Geist Light forced by the Appearance preference, whatever the system says. */
+
+:root[data-appearance="light"] {
+  color-scheme: light;
+  --content: #fff;
+  --sidebar: #fff;
+  --inspector: #fff;
+  --floating: #fff;
+  --frame: #f1f1f4;
+  --frame-scan: rgb(0 0 0 / 3.5%);
+  --structure: #d6d6de;
+  --control-outline: #8a8a96;
+  --control-outline-hover: #55555f;
+  --floating-outline: #55555f;
+  --window-outline: #b4b4be;
+  --hover-fill: #ececf0;
+  --pressed-fill: #e2e2e8;
+  --alt-row: #f7f7f9;
+  --ink: #0a0a0e;
+  --ink-muted: #55555f;
+  --ink-dim: #6e6e7a;
+  --ink-disabled: #a0a0aa;
+  --scrim: rgb(0 0 0 / 35%);
+  --action-hover-from: #ff6e98;
+  --action-hover-to: #ff5a8d;
+  --inactive-outline: #d6d6de;
+  --inactive-ink: #55555f;
+  --unfocused-outline: #8a8a96;
+  --unfocused-ink: #0a0a0e;
+  --link: #c21f5c;
+  --focus: #e0336d;
+  --focus-glow: 0 0 0 2px #e0336d;
+  --chosen-fill: #0a0a0e;
+  --chosen-ink: #fff;
+  --tooltip-fill: #0a0a0e;
+  --tooltip-ink: #fff;
+  --signal-running: #1fbf85;
+  --signal-running-text: #0b7a57;
+  --signal-paused: #f2a516;
+  --signal-paused-text: #8a5300;
+  --signal-failed: #f0402f;
+  --signal-failed-text: #c42618;
+  --signal-info: #3d84f5;
+  --signal-info-text: #1d5fd0;
+  --signal-debug: #8c5cf0;
+  --signal-debug-text: #6a3bcf;
+  --progress-fill: #0a0a0e;
+  --glow-selection: none;
+  --glow-action: none;
+  --glow-running: none;
+  --glow-failed: none;
+  --glow-destructive: none;
+  --glow-beam: none;
+  --shadow-floating: 0 12px 32px rgb(0 0 0 / 18%);
+  --light-ring: 0 0 0 1.5px rgb(0 0 0 / 25%);
 }

@@ -4,10 +4,11 @@
  * and the deferred scripts. Pages supply only their body, so a page cannot
  * ship without its styles or its security token.
  */
+import type { Appearance } from '../appearance.ts';
 import { html, type RawHtml } from '../html.ts';
 
 /** Scripts a page may load. Each one is served from /assets and runs deferred. */
-export type PageScript = 'keys' | 'dashboard' | 'writes';
+export type PageScript = 'keys' | 'dashboard' | 'writes' | 'preferences';
 
 /** What the shell needs to know about one page. */
 export interface PageShell {
@@ -17,18 +18,21 @@ export interface PageShell {
   readonly csrfToken: string;
   /** Scripts this page needs, loaded in this order. */
   readonly scripts: readonly PageScript[];
+  /** The appearance chosen in the cookie. Rendered on the root element, so the first paint is already right. */
+  readonly appearance: Appearance;
 }
 
 const SCRIPT_PATHS: Readonly<Record<PageScript, string>> = {
   keys: '/assets/keys.js',
   dashboard: '/assets/dashboard.js',
   writes: '/assets/writes.js',
+  preferences: '/assets/preferences.js',
 };
 
 /** Wraps one page body in the complete HTML document. */
 export function renderPage(shell: PageShell, body: RawHtml): RawHtml {
   return html`<!doctype html>
-<html lang="en">
+<html lang="en" data-appearance="${shell.appearance}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
