@@ -6,6 +6,8 @@ import type { Repo } from '../domain/repo.ts';
 import { Monitor } from '../monitoring/monitor.ts';
 import { loadOwnership } from '../ownership/rules.ts';
 import { JsonCache } from '../storage/cache.ts';
+import { JournalStore } from '../storage/journal.ts';
+import { WriteGateway } from '../writes/gateway.ts';
 
 /** Everything the request handler reads. */
 export interface AppState {
@@ -17,6 +19,11 @@ export interface AppState {
   readonly warnings: string[];
   /** Latest known ownership per repo id, seeded with "unknown". */
   readonly ownership: Map<string, Ownership>;
+  /** The only path to a repository write. Routes call this and nothing else. */
+  readonly gateway: WriteGateway;
+  readonly journal: JournalStore;
+  /** Per-process token every mutating request must echo in X-CSRF-Token. */
+  readonly csrfToken: string;
 }
 
 /** Discovers repositories and prepares the state, without computing ownership or figures. */
@@ -34,12 +41,16 @@ export async function createState(config: AppConfig): Promise<AppState> {
   for (const repo of monitor.repoList()) {
     ownership.set(repo.id, repo.ownership);
   }
+  const journal = new JournalStore(config.journalDir);
   return {
     config,
     cache,
     monitor,
     warnings: [...discovery.warnings],
     ownership,
+    gateway: new WriteGateway({ journal }),
+    journal,
+    csrfToken: crypto.randomUUID(),
   };
 }
 

@@ -12,6 +12,7 @@ import { assetResponse, htmlResponse, jsonResponse, textResponse } from './respo
 import { fetchSiteAllowed, hostAllowed, methodAllowed } from './security.ts';
 import type { AppState } from './state.ts';
 import { allRepoViews } from './views.ts';
+import { handleWrite, isWritePath } from './writeRoutes.ts';
 
 const PUBLIC_DIR = join(import.meta.dir, '..', 'web', 'public');
 
@@ -106,12 +107,22 @@ export async function handleRequest(request: Request, state: AppState): Promise<
   if (!fetchSiteAllowed(request)) {
     return textResponse('Forbidden', 403);
   }
-  if (!methodAllowed(request, ['GET', 'HEAD'])) {
-    return textResponse('Method not allowed', 405, { Allow: 'GET, HEAD' });
+  const url = new URL(request.url);
+  if (request.method === 'POST') {
+    if (!isWritePath(url.pathname)) {
+      return textResponse('Method not allowed', 405, { Allow: 'GET, HEAD' });
+    }
+  } else if (!methodAllowed(request, ['GET', 'HEAD'])) {
+    return textResponse('Method not allowed', 405, { Allow: 'GET, HEAD, POST' });
+  } else if (isWritePath(url.pathname)) {
+    return textResponse('Method not allowed', 405, { Allow: 'POST' });
   }
   let response: Response;
   try {
-    response = await route(request, new URL(request.url), state);
+    response =
+      request.method === 'POST'
+        ? await handleWrite(request, url, state)
+        : await route(request, url, state);
   } catch (error) {
     state.warnings.push(
       `request failed: ${error instanceof Error ? error.message : String(error)}`,

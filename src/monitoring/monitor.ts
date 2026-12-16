@@ -317,6 +317,18 @@ export class Monitor {
     });
   }
 
+  /** Queues a size measurement for every repository now, whatever its age. */
+  requestMeasure(): void {
+    for (const repo of this.repoList()) {
+      this.submitFigure('sizes', repo);
+    }
+  }
+
+  /** Queues a build-folder search now. A search already queued or running absorbs this request. */
+  requestBuildFolders(): void {
+    this.submitBuild();
+  }
+
   /** Stops the rescan timer, cancels every job, and drops subscribers. */
   dispose(): void {
     if (this.timer !== null) {
