@@ -55,12 +55,12 @@ describe('repository window routes', () => {
     expect(body).not.toMatch(/>\s*(Push|Pull|Fetch)\s*</);
   });
 
-  test('the log view lists commits newest first with graph markup and an author flag', async () => {
+  test('the log view lists commits newest first with graph markup and a you marker', async () => {
     const body = await (await handleRequest(request('/repos/alpha-git/log'), state)).text();
     expect(body).toContain('<svg class="graph"');
     const table = body.slice(body.indexOf('<table class="table log-table"'));
     expect(table.indexOf('third')).toBeLessThan(table.indexOf('first'));
-    expect(body).toContain('mine');
+    expect(table).toContain('<span class="muted">you</span>');
   });
 
   test('the jj window reads through jj and lists its change ids', async () => {

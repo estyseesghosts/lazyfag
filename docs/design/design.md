@@ -158,7 +158,7 @@ Why. Hunk-level staging is in the operation matrix for git only. The HIG source 
 
 ### 4.4 Log and graph
 
-Layout. The source list, a wide table, and a 280px inspector on the right. The table has five columns: a graph column of 64px, the subject, the author ("you" or "other"), the date, and the short hash. Rows are 26px (spec 7.2).
+Layout. The source list, a wide table, and a 280px inspector on the right. The table has five columns: a graph column of 64px, the subject, the author, the commit, and the age. The author cell shows the real name, and the owner's own commits carry a quiet "you" after it (owner decision, 2026-12-15). The commit cell shows the short id, or the change id in jj, with any state, such as "not pushed", after it in dim text. Age is relative, as it is in the other lists. Rows are 26px (spec 7.2).
 
 Hierarchy. The graph is drawn in muted ink, and the selected row's graph turns black on the focused selection gradient. Commits that have not been pushed are marked in the commit column with a dim "not pushed" label, not with colour. The inspector shows the selected commit's body and its actions. Cherry-pick and Revert are secondary, because they change the branch. Reset soft, Reset mixed and Reset hard each take the sheet in 4.8. Only hard is destructive.
 
@@ -310,6 +310,10 @@ dashboard, because app settings live in a Preferences window (HIG).
   flashes.
 - System keeps the `prefers-color-scheme` rule. Light and Dark override it
   whatever the system says.
+
+### Log table columns (owner decision, 2026-12-15)
+
+The log table has the five columns in section 4.4, not the six it had. The owner asked for real author names with a "you" marker on the owner's own commits, matched by email as ownership is, in place of the "you" and "other" labels. The other flags fold into the commit column, and the age stays relative. The table has no conflict marker yet, because the log row does not carry a conflict state.
 
 ### jj Evolution list
 

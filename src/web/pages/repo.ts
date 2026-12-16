@@ -129,10 +129,12 @@ function statusView(load: ViewLoad<StatusView>): RawHtml {
   `;
 }
 
+/**
+ * One log row, five columns as design 4.4 lays them out. The author keeps the real name and gets a
+ * quiet "you" marker for the owner's own commits. Unpushed is a muted word after the id, so the
+ * commit column carries the state without a separate flags column.
+ */
 function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): RawHtml {
-  const flags = [entry.mine ? 'mine' : '', entry.unpushed ? 'not pushed' : ''].filter(
-    (item) => item !== '',
-  );
   const selected = entry.id === model.selected;
   const href = repoViewHref(
     model.repo.id,
@@ -142,10 +144,9 @@ function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): Ra
   return html`<tr class="${selected ? 'is-selected' : ''}">
     <td class="graph-cell">${graphSvg(entry.graph)}</td>
     <td class="subject"><a data-list-item href="${href}"${selected ? raw(' aria-current="true"') : ''}>${entry.subject}</a>${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
-    <td>${entry.authorName}</td>
-    <td class="mono">${entry.changeId ?? entry.shortId}</td>
+    <td>${entry.authorName}${entry.mine ? html` <span class="muted">you</span>` : ''}</td>
+    <td class="mono">${entry.changeId ?? entry.shortId}${entry.unpushed ? html` <span class="muted">not pushed</span>` : ''}</td>
     <td>${formatAge(entry.timeUnix, nowMs)}</td>
-    <td class="muted">${flags.join(' · ')}</td>
   </tr>`;
 }
 
@@ -252,7 +253,7 @@ function logView(model: RepoWindowModel, nowMs: number): RawHtml {
     : null;
   return html`<section class="pane is-wide" aria-label="Commits"><div class="pane-body">
     <table class="table log-table">
-      <thead><tr><th scope="col">Graph</th><th scope="col">Subject</th><th scope="col">Author</th><th scope="col">${model.vcs === 'jj' ? 'Change' : 'Commit'}</th><th scope="col">Age</th><th scope="col">Flags</th></tr></thead>
+      <thead><tr><th scope="col">Graph</th><th scope="col">Subject</th><th scope="col">Author</th><th scope="col">${model.vcs === 'jj' ? 'Change' : 'Commit'}</th><th scope="col">Age</th></tr></thead>
       <tbody>${page.entries.map((entry) => logEntryRow(entry, nowMs, model))}</tbody>
     </table>
     <nav class="pager" aria-label="Log pages">
