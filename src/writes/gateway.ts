@@ -25,6 +25,7 @@ import {
   RefusedOperation,
   readSnapshot,
 } from './operations.ts';
+import { sanitizeFailureReason } from './reason.ts';
 
 /** Result of a write request: either done, or waiting for a confirmation token. */
 export type WriteOutcome =
@@ -82,9 +83,9 @@ function makeRunner(target: GitTarget, commands: (readonly string[])[]): Operati
   };
 }
 
-/** Message stored in the journal when a write fails. Carries the command's own words, never a stack. */
+/** Message stored in the journal when a write fails. Carries the command's own words, never a stack, and no credentials. */
 function failureText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return sanitizeFailureReason(error instanceof Error ? error.message : String(error));
 }
 
 /** The write gateway. One instance per server; it owns the lock table and the token table. */
@@ -337,10 +338,10 @@ async function undoOperation(runner: OperationRunner, entry: JournalEntry): Prom
       return;
     }
     case 'branch-create':
-      if (entry.params['name'] === before.branch) {
+      if (entry.params.name === before.branch) {
         throw new RefusedOperation('The new branch is checked out, so it cannot be deleted.');
       }
-      await runner.write(['branch', '-D', String(entry.params['name'])]);
+      await runner.write(['branch', '-D', String(entry.params.name)]);
       return;
     case 'branch-delete':
       if (entry.backup.kind !== 'branch') {
@@ -394,7 +395,7 @@ async function undoReset(
   before: JournalSnapshot,
 ): Promise<void> {
   requireRecorded(before.head, 'commit');
-  if (entry.params['mode'] !== 'hard') {
+  if (entry.params.mode !== 'hard') {
     await runner.write(['reset', '--soft', before.head ?? '']);
     return restoreIndex(runner, before);
   }

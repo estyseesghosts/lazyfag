@@ -48,16 +48,15 @@ describe('git log records', () => {
 
 describe('git status', () => {
   test('reads the branch, the upstream and the ahead and behind counts', () => {
-    const text =
-      [
-        '# branch.oid 0123',
-        '# branch.head main',
-        '# branch.upstream origin/main',
-        '# branch.ab +2 -1',
-        '1 .M N... 100644 100644 100644 aaa bbb src/main.ts',
-        '1 M. N... 100644 100644 100644 aaa bbb docs/a b.md',
-        '? scratch.txt',
-      ].join('\0') + '\0';
+    const text = `${[
+      '# branch.oid 0123',
+      '# branch.head main',
+      '# branch.upstream origin/main',
+      '# branch.ab +2 -1',
+      '1 .M N... 100644 100644 100644 aaa bbb src/main.ts',
+      '1 M. N... 100644 100644 100644 aaa bbb docs/a b.md',
+      '? scratch.txt',
+    ].join('\0')}\0`;
     const status = parseGitStatus(text);
     expect(status.head).toBe('main');
     expect(status.upstream).toBe('origin/main');
@@ -72,19 +71,17 @@ describe('git status', () => {
   });
 
   test('a staged and an unstaged change to one file are listed as two rows', () => {
-    const text =
-      ['# branch.head main', '1 MM N... 100644 100644 100644 aaa bbb both.ts'].join('\0') + '\0';
+    const text = `${['# branch.head main', '1 MM N... 100644 100644 100644 aaa bbb both.ts'].join('\0')}\0`;
     const status = parseGitStatus(text);
     expect(status.changes.map((change) => change.staged)).toEqual([true, false]);
   });
 
   test('a rename takes its old path from the following field', () => {
-    const text =
-      [
-        '# branch.head main',
-        '2 R. N... 100644 100644 100644 aaa bbb R100 new name.ts',
-        'old name.ts',
-      ].join('\0') + '\0';
+    const text = `${[
+      '# branch.head main',
+      '2 R. N... 100644 100644 100644 aaa bbb R100 new name.ts',
+      'old name.ts',
+    ].join('\0')}\0`;
     const status = parseGitStatus(text);
     expect(status.changes).toEqual([
       { path: 'new name.ts', oldPath: 'old name.ts', state: 'renamed', staged: true },
@@ -92,11 +89,10 @@ describe('git status', () => {
   });
 
   test('a detached head and a conflict are named as such', () => {
-    const text =
-      [
-        '# branch.head (detached)',
-        'u UU N... 100644 100644 100644 100644 a b c conflicted.ts',
-      ].join('\0') + '\0';
+    const text = `${[
+      '# branch.head (detached)',
+      'u UU N... 100644 100644 100644 100644 a b c conflicted.ts',
+    ].join('\0')}\0`;
     const status = parseGitStatus(text);
     expect(status.detached).toBe(true);
     expect(status.changes).toEqual([
@@ -121,9 +117,9 @@ describe('git stashes', () => {
   });
 
   test('drops lines that are not a stash ref with a commit id', () => {
-    expect(
-      parseGitStashes(['refs/heads/main\x1f' + 'c'.repeat(40) + '\x1fx', '\n'].join('\n')),
-    ).toEqual([]);
+    expect(parseGitStashes([`refs/heads/main\x1f${'c'.repeat(40)}\x1fx`, '\n'].join('\n'))).toEqual(
+      [],
+    );
     expect(parseGitStashes('stash@{0}\x1fnot-a-commit\x1fmsg')).toEqual([]);
   });
 });

@@ -5,9 +5,11 @@
  * this module.
  */
 import type { Repo } from '../domain/repo.ts';
+import { CommandFailure } from '../vcs/exec.ts';
 import { appearanceSetCookie, parseAppearance } from '../web/appearance.ts';
 import { InvalidOperation, parseDescriptor } from '../writes/descriptors.ts';
 import { RefusedOperation, StaleOperation } from '../writes/operations.ts';
+import { sanitizeFailureReason } from '../writes/reason.ts';
 import { jsonResponse, textResponse } from './respond.ts';
 import { mutationAllowed } from './security.ts';
 import type { AppState } from './state.ts';
@@ -65,15 +67,24 @@ function confirmationOf(body: unknown): string | undefined {
   return value;
 }
 
-/** Maps a failure to its HTTP status. Refusals and stale state are conflicts, not server faults. */
-function failureResponse(error: unknown, state: AppState): Response {
+/**
+ * Maps a failure to its HTTP status. Bad input is a 400. Refusals, stale
+ * state and a git or jj command that exited non-zero are 409: the repository
+ * said no, and its reason, sanitized, goes to the notice. Anything else is a
+ * 500 with a generic message, and the detail goes to the warnings only.
+ */
+export function failureResponse(error: unknown, state: AppState): Response {
   if (error instanceof InvalidOperation) {
     return jsonResponse({ error: error.message }, 400);
   }
   if (error instanceof StaleOperation || error instanceof RefusedOperation) {
     return jsonResponse({ error: error.message }, 409);
   }
-  state.warnings.push(`write failed: ${error instanceof Error ? error.message : String(error)}`);
+  if (error instanceof CommandFailure) {
+    return jsonResponse({ error: sanitizeFailureReason(error.message) }, 409);
+  }
+  const detail = error instanceof Error ? error.message : String(error);
+  state.warnings.push(`write failed: ${sanitizeFailureReason(detail)}`);
   return jsonResponse({ error: 'The write failed. See the journal for details.' }, 500);
 }
 

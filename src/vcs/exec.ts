@@ -523,9 +523,27 @@ export async function runGitWrite(
 }
 
 /**
- * Returns the result when the command succeeded. Throws with the command's
- * stderr otherwise, including when the caller cancelled it, so callers never
- * mistake a missing answer for an empty one.
+ * A command that ran and exited non-zero: git or jj refused the operation.
+ * The message carries the command's stderr, which callers must sanitize
+ * before showing it anywhere.
+ */
+export class CommandFailure extends Error {
+  constructor(
+    message: string,
+    /** The command's standard error, trimmed. Empty when it wrote nothing. */
+    readonly stderr: string,
+    readonly exitCode: number | null,
+  ) {
+    super(message);
+    this.name = 'CommandFailure';
+  }
+}
+
+/**
+ * Returns the result when the command succeeded. Throws otherwise, including
+ * when the caller cancelled it, so callers never mistake a missing answer for
+ * an empty one. A non-zero exit throws CommandFailure; a timeout or a cancel
+ * throws a plain Error, because the command did not give an answer at all.
  */
 export function requireSuccess(result: CommandResult, description: string): CommandResult {
   if (result.cancelled) {
@@ -536,7 +554,11 @@ export function requireSuccess(result: CommandResult, description: string): Comm
   }
   if (!result.ok) {
     const detail = result.stderr.trim();
-    throw new Error(`${description} failed${detail === '' ? '' : `: ${detail}`}`);
+    throw new CommandFailure(
+      `${description} failed${detail === '' ? '' : `: ${detail}`}`,
+      detail,
+      result.exitCode,
+    );
   }
   return result;
 }

@@ -28,18 +28,17 @@ const ROOT_COMMIT = /^0+$/;
 /** Commits whose remote containment is checked for the "not pushed" marker. */
 const UNPUSHED_LIMIT = 500;
 
-const LOG_TEMPLATE =
-  [
-    'commit_id',
-    'commit_id.short()',
-    'change_id.short()',
-    'parents.map(|p| p.commit_id()).join(" ")',
-    'bookmarks.join(",")',
-    'author.name()',
-    'author.email()',
-    'author.timestamp().format("%s")',
-    'description.first_line()',
-  ].join(' ++ "\\x1f" ++ ') + ' ++ "\\x1e"';
+const LOG_TEMPLATE = `${[
+  'commit_id',
+  'commit_id.short()',
+  'change_id.short()',
+  'parents.map(|p| p.commit_id()).join(" ")',
+  'bookmarks.join(",")',
+  'author.name()',
+  'author.email()',
+  'author.timestamp().format("%s")',
+  'description.first_line()',
+].join(' ++ "\\x1f" ++ ')} ++ "\\x1e"`;
 
 /** One commit as jj printed it, before graph layout. */
 export interface RawJjCommit {
