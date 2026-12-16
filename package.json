@@ -15,7 +15,7 @@
     "docs:keys": "bun run scripts/keybindings-doc.ts",
     "e2e": "bun test test/e2e",
     "lint": "biome check . && eslint .",
-    "test": "bun test test/unit test/integration test/invariants",
+    "test": "bun test test/unit test/integration test/safety test/invariants",
     "verify": "bun run typecheck && bun run lint && bun run test"
   },
   "devDependencies": {

@@ -68,7 +68,8 @@ bun run verify
 ```
 
 That runs, in order: strict `tsc --noEmit`, Biome formatting and linting,
-type-aware ESLint, and the full test suite. The test suite includes static
+type-aware ESLint, and the full test suite, including the write safety suite in
+`test/safety`. The test suite also includes static
 invariant checks over `src/`: layer boundaries, a single process gateway, a
 single filesystem writer, and a single future network module. See
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
