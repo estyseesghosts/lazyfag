@@ -68,10 +68,13 @@ describe('dashboard figures and event stream', () => {
     await rm(cacheDir, { recursive: true, force: true });
   });
 
-  test('the dashboard renders a figures line per repository, computed before the request', async () => {
+  test('the dashboard renders size, build and activity cells per repository', async () => {
     const body = await (await handleRequest(request('/'), state)).text();
-    expect(body).toContain('data-figures="alpha-git"');
-    expect(body).toContain('worktree ');
+    expect(body).toContain('<tr data-repo="alpha-git">');
+    expect(body).toContain('data-cell="size"');
+    expect(body).toContain('data-cell="build"');
+    expect(body).toContain('data-cell="activity"');
+    expect(body).toContain('<th scope="col" class="is-num">Size</th>');
     expect(body).toContain('<script src="/assets/dashboard.js" defer></script>');
   });
 

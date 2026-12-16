@@ -1,6 +1,6 @@
 /** Server-sent events: monitor updates pushed to the open dashboard. */
 import type { MonitorEvent } from '../monitoring/monitor.ts';
-import { figureSummary } from '../web/format.ts';
+import { allRepoCells } from './cells.ts';
 import { eventStreamResponse, textResponse } from './respond.ts';
 import type { AppState } from './state.ts';
 
@@ -55,18 +55,27 @@ export function handleEvents(request: Request, state: AppState): Response {
 
       function forward(event: MonitorEvent): void {
         switch (event.type) {
-          case 'repo':
-            send('repo', {
-              repoId: event.figures.repoId,
-              text: figureSummary(event.figures, Date.now()),
-              updating: event.figures.updating,
-            });
+          case 'repo': {
+            const cells = allRepoCells(state, Date.now()).find(
+              (item) => item.repoId === event.figures.repoId,
+            );
+            if (cells !== undefined) {
+              send('repo', { ...cells, updating: event.figures.updating });
+            }
             return;
+          }
           case 'job':
             send('job', event.event);
             return;
           case 'build':
-            send('build', event.view);
+            send('build', {
+              computedAt: event.view.computedAt,
+              stale: event.view.stale,
+              updating: event.view.updating,
+              searchErrors: event.view.searchErrors,
+              skippedLinks: event.view.skippedLinks,
+              cells: allRepoCells(state, Date.now()),
+            });
             return;
           case 'scan':
             send('scan', { repoCount: event.repoCount, groupCount: event.groupCount });
@@ -93,11 +102,7 @@ export function handleEvents(request: Request, state: AppState): Response {
       write(`retry: ${RETRY_MS}\n\n`);
       unsubscribe = state.monitor.subscribe(forward);
       send('snapshot', {
-        repos: state.monitor.allFigures().map((figures) => ({
-          repoId: figures.repoId,
-          text: figureSummary(figures, Date.now()),
-        })),
-        build: state.monitor.buildView(),
+        repos: allRepoCells(state, Date.now()),
         jobs: state.monitor.activeJobKeys(),
       });
       timer = setInterval(() => {

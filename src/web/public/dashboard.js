@@ -1,28 +1,35 @@
-// Keeps the figures line of each repository row current from the event stream.
-// Text only: the server formats every figure, and this script sets textContent.
+// Keeps the Size, Build dirs and Activity cells current from the event stream.
+// Text only: the server formats every value, and this script sets textContent.
 (() => {
   if (typeof EventSource !== 'function') {
     return;
   }
 
-  function setFigures(repoId, text) {
-    const cells = document.querySelectorAll('[data-figures]');
+  const COLUMNS = ['size', 'build', 'activity'];
+
+  function setCells(cells) {
     for (const cell of cells) {
-      if (cell.dataset.figures === repoId) {
-        cell.textContent = text;
+      const row = document.querySelector(`tr[data-repo="${CSS.escape(cell.repoId)}"]`);
+      if (row === null) {
+        continue;
+      }
+      for (const column of COLUMNS) {
+        const target = row.querySelector(`[data-cell="${column}"]`);
+        if (target !== null && typeof cell[column] === 'string') {
+          target.textContent = cell[column];
+        }
       }
     }
   }
 
   const source = new EventSource('/api/events');
   source.addEventListener('snapshot', (event) => {
-    const data = JSON.parse(event.data);
-    for (const item of data.repos) {
-      setFigures(item.repoId, item.text);
-    }
+    setCells(JSON.parse(event.data).repos);
   });
   source.addEventListener('repo', (event) => {
-    const data = JSON.parse(event.data);
-    setFigures(data.repoId, data.text);
+    setCells([JSON.parse(event.data)]);
+  });
+  source.addEventListener('build', (event) => {
+    setCells(JSON.parse(event.data).cells);
   });
 })();

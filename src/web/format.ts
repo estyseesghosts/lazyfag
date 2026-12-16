@@ -1,5 +1,4 @@
-/** Plain-text rendering of monitoring figures, shared by the dashboard and the event stream. */
-import type { RepoFigures } from '../domain/monitoring.ts';
+/** Plain-text formatting shared by the dashboard cells and the event stream. */
 
 const BINARY_UNITS: readonly string[] = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
 const BINARY_BASE = 1024;
@@ -33,53 +32,4 @@ export function formatAge(unixSeconds: number, nowMs: number): string {
     return `${Math.floor(days / 30)} months ago`;
   }
   return `${Math.floor(days / 365)} years ago`;
-}
-
-/**
- * One line summarizing a repository's figures. Missing figures are named as
- * not measured yet, so an empty cell never looks like a zero.
- */
-export function figureSummary(figures: RepoFigures, nowMs: number): string {
-  const parts: string[] = [];
-  const { activity, sizes, worktrees } = figures;
-  if (sizes !== null) {
-    if (sizes.worktreeBytes !== null) {
-      parts.push(`worktree ${formatBytes(sizes.worktreeBytes)}`);
-    }
-    if (sizes.gitBytes !== null) {
-      parts.push(`git ${formatBytes(sizes.gitBytes)}`);
-    }
-    if (sizes.jjBytes !== null) {
-      parts.push(`jj ${formatBytes(sizes.jjBytes)}`);
-    }
-  }
-  if (activity !== null) {
-    parts.push(
-      activity.lastMineCommitUnix === null
-        ? 'no commits by you'
-        : `last yours ${formatAge(activity.lastMineCommitUnix, nowMs)}`,
-    );
-    if (activity.changedEntries > 0) {
-      parts.push(`${activity.changedEntries} changed`);
-    }
-    if (activity.conflicts > 0) {
-      parts.push(`${activity.conflicts} conflicted`);
-    }
-    if (activity.ahead !== null && activity.behind !== null) {
-      parts.push(`ahead ${activity.ahead}, behind ${activity.behind}`);
-    }
-    if (activity.operation !== null) {
-      parts.push(`${activity.operation} in progress`);
-    }
-  }
-  if (worktrees !== null && worktrees.length > 1) {
-    parts.push(`${worktrees.length} worktrees`);
-  }
-  if (parts.length === 0) {
-    parts.push('not measured yet');
-  }
-  if (figures.updating) {
-    parts.push('updating');
-  }
-  return parts.join(' · ');
 }

@@ -1,6 +1,11 @@
-/** The repository dashboard page. */
+/**
+ * The dashboard: one window with a title row, a filter field, a source list of
+ * ownership filters and kinds, a table of repositories and a status line.
+ * Layout follows docs/design/design.md section 4.1.
+ */
 import type { Ownership } from '../../domain/ownership.ts';
 import type { Repo } from '../../domain/repo.ts';
+import type { RepoCells } from '../cells.ts';
 import { html, type RawHtml } from '../html.ts';
 
 /** One row of the dashboard, with indentation for related repositories. */
@@ -8,28 +13,103 @@ export interface RepoRow {
   readonly repo: Repo;
   readonly ownership: Ownership;
   readonly depth: number;
-  /** Plain-text figures summary, already formatted by the server. */
-  readonly figures: string;
+  readonly cells: RepoCells;
+}
+
+/** Filters chosen in the source list and the filter field. Unknown values are dropped by the parser. */
+export interface DashboardFilter {
+  /** An ownership verdict, or null for all. */
+  readonly verdict: string | null;
+  /** The VCS kind, or null for all. */
+  readonly kind: 'git' | 'jj' | null;
+  /** Case-insensitive text matched against the repository id. */
+  readonly query: string;
+}
+
+/** Counts shown beside each source-list entry, over every repository. */
+export interface SourceCounts {
+  readonly all: number;
+  readonly verdicts: Readonly<Record<string, number>>;
+  readonly git: number;
+  readonly jj: number;
 }
 
 /** Everything the dashboard renders. */
 export interface HomeModel {
   readonly root: string;
   readonly rows: readonly RepoRow[];
+  readonly counts: SourceCounts;
+  readonly filter: DashboardFilter;
   readonly warnings: readonly string[];
 }
 
-const VERDICT_LABELS: Readonly<Record<string, string>> = {
-  mine: 'mine',
-  shared: 'shared',
-  'not-mine': 'not mine',
-  unknown: 'unknown',
-};
+/** Ownership verdicts in source-list order, with their labels. */
+export const VERDICT_FILTERS: readonly { readonly verdict: string; readonly label: string }[] = [
+  { verdict: 'mine', label: 'Mine' },
+  { verdict: 'shared', label: 'Shared' },
+  { verdict: 'not-mine', label: 'Not mine' },
+  { verdict: 'unknown', label: 'Unknown' },
+];
+
+/** Address of a repository's window, which opens on its status view. */
+export function repoHref(repoId: string): string {
+  return `/repos/${encodeURIComponent(repoId)}/status`;
+}
+
+/** The dashboard address with one filter changed and the others kept. */
+export function filterHref(filter: DashboardFilter, change: Partial<DashboardFilter>): string {
+  const next = { ...filter, ...change };
+  const params = new URLSearchParams();
+  if (next.verdict !== null) {
+    params.set('verdict', next.verdict);
+  }
+  if (next.kind !== null) {
+    params.set('kind', next.kind);
+  }
+  if (next.query !== '') {
+    params.set('q', next.query);
+  }
+  const text = params.toString();
+  return text === '' ? '/' : `/?${text}`;
+}
+
+function verdictLabel(verdict: string): string {
+  return VERDICT_FILTERS.find((item) => item.verdict === verdict)?.label ?? verdict;
+}
+
+function sourceRow(label: string, count: number, href: string, current: boolean): RawHtml {
+  const classes = current ? 'source-row is-current' : 'source-row';
+  return html`<li><a class="${classes}" href="${href}"${current ? html` aria-current="page"` : ''}><span>${label}</span><span class="trail">${count}</span></a></li>`;
+}
+
+function sourceList(model: HomeModel): RawHtml {
+  const { counts, filter } = model;
+  const verdictRows = [
+    sourceRow('All', counts.all, filterHref(filter, { verdict: null }), filter.verdict === null),
+    ...VERDICT_FILTERS.map((item) =>
+      sourceRow(
+        item.label,
+        counts.verdicts[item.verdict] ?? 0,
+        filterHref(filter, { verdict: item.verdict }),
+        filter.verdict === item.verdict,
+      ),
+    ),
+  ];
+  return html`<nav class="source" aria-label="Filter repositories">
+    <p class="source-heading is-first">Ownership</p>
+    <ul class="source-list">${verdictRows}</ul>
+    <p class="source-heading">Kind</p>
+    <ul class="source-list">
+      ${sourceRow('Git', counts.git, filterHref(filter, { kind: 'git' }), filter.kind === 'git')}
+      ${sourceRow('Jujutsu', counts.jj, filterHref(filter, { kind: 'jj' }), filter.kind === 'jj')}
+    </ul>
+  </nav>`;
+}
 
 function kindBadges(repo: Repo): RawHtml {
   const badges: RawHtml[] = [];
   if (repo.jj !== null) {
-    badges.push(html`<span class="badge badge-vcs">jj</span>`);
+    badges.push(html`<span class="badge">jj</span>`);
     if (repo.jj.colocated) {
       badges.push(html`<span class="badge">colocated</span>`);
     }
@@ -37,7 +117,7 @@ function kindBadges(repo: Repo): RawHtml {
       badges.push(html`<span class="badge">workspace</span>`);
     }
   } else {
-    badges.push(html`<span class="badge badge-vcs">git</span>`);
+    badges.push(html`<span class="badge">git</span>`);
   }
   if (repo.kind === 'bare') {
     badges.push(html`<span class="badge">bare</span>`);
@@ -52,42 +132,54 @@ function kindBadges(repo: Repo): RawHtml {
 }
 
 function ownershipCell(ownership: Ownership): RawHtml {
-  const label = VERDICT_LABELS[ownership.verdict] ?? ownership.verdict;
   const counted = ownership.mineCommits + ownership.otherCommits;
   const counts =
-    counted > 0 ? `${ownership.mineCommits} mine / ${ownership.otherCommits} other` : '';
-  return html`<span class="pill pill-${ownership.verdict}" title="${ownership.reasons.join('; ')}">${label}</span>
-    <span class="muted counts">${counts}</span>`;
+    counted > 0 ? `${ownership.mineCommits} mine, ${ownership.otherCommits} other` : '';
+  return html`<span class="verdict" title="${ownership.reasons.join('; ')}">${verdictLabel(ownership.verdict)}</span>
+    <span class="evidence">${counts}</span>`;
 }
 
 function remoteCell(repo: Repo): RawHtml {
   if (repo.remotes.length === 0) {
-    return html`<span class="muted">local only</span>`;
+    return html`<span class="dim">local only</span>`;
   }
   const shown = repo.remotes
     .slice(0, 2)
     .map((remote) =>
       remote.owner !== null && remote.repo !== null
-        ? html`<span class="remote">${remote.owner}/${remote.repo}</span>`
-        : html`<span class="remote">${remote.displayUrl}</span>`,
+        ? html`<span class="evidence">${remote.owner}/${remote.repo}</span> `
+        : html`<span class="evidence">${remote.displayUrl}</span> `,
     );
   const extra =
-    repo.remotes.length > 2 ? html`<span class="muted">+${repo.remotes.length - 2}</span>` : '';
-  return html`${shown} ${extra}`;
+    repo.remotes.length > 2 ? html`<span class="dim">+${repo.remotes.length - 2}</span>` : '';
+  return html`${shown}${extra}`;
 }
 
 function repoRow(row: RepoRow): RawHtml {
   const path = row.repo.worktreePath ?? row.repo.gitDir;
   const indent = row.depth > 0 ? html`<span class="indent" aria-hidden="true">└ </span>` : '';
-  return html`<tr>
+  return html`<tr data-repo="${row.repo.id}">
     <td class="repo-cell">
-      <div class="repo-name">${indent}<span>${row.repo.id}</span> ${kindBadges(row.repo)}</div>
-      <div class="mono muted path">${path}</div>
-      <div class="muted" data-figures="${row.repo.id}">${row.figures}</div>
+      <div class="repo-name">${indent}<a href="${repoHref(row.repo.id)}">${row.repo.id}</a> ${kindBadges(row.repo)}</div>
+      <div class="path">${path}</div>
     </td>
     <td>${remoteCell(row.repo)}</td>
     <td>${ownershipCell(row.ownership)}</td>
+    <td class="is-num" data-cell="size">${row.cells.size}</td>
+    <td data-cell="build">${row.cells.build}</td>
+    <td data-cell="activity">${row.cells.activity}</td>
   </tr>`;
+}
+
+function filterField(filter: DashboardFilter): RawHtml {
+  return html`<form class="toolbar" method="get" action="/" role="search">
+    <label class="filter-field">
+      <span class="visually-hidden">Filter by name</span>
+      <input class="field" type="search" name="q" value="${filter.query}" placeholder="Filter by name" autocomplete="off">
+    </label>
+    ${filter.verdict === null ? html`` : html`<input type="hidden" name="verdict" value="${filter.verdict}">`}
+    ${filter.kind === null ? html`` : html`<input type="hidden" name="kind" value="${filter.kind}">`}
+  </form>`;
 }
 
 function warningsSection(warnings: readonly string[]): RawHtml {
@@ -100,33 +192,60 @@ function warningsSection(warnings: readonly string[]): RawHtml {
   </section>`;
 }
 
+function table(model: HomeModel): RawHtml {
+  if (model.rows.length === 0) {
+    return html`<p class="empty">No repositories match. <a href="/">Show all</a>.</p>`;
+  }
+  return html`<table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Repository</th>
+        <th scope="col">Remote</th>
+        <th scope="col">Ownership</th>
+        <th scope="col" class="is-num">Size</th>
+        <th scope="col">Build dirs</th>
+        <th scope="col">Activity</th>
+      </tr>
+    </thead>
+    <tbody>${model.rows.map((row) => repoRow(row))}</tbody>
+  </table>`;
+}
+
+function statusLine(model: HomeModel): RawHtml {
+  const unknown = model.counts.verdicts.unknown ?? 0;
+  const noun = model.counts.all === 1 ? 'repository' : 'repositories';
+  return html`<footer class="status">
+    <span class="seg">${unknown === 0 ? 'no unknown owner' : `${unknown} unknown owner`}</span>
+    <span class="seg">${model.counts.all} ${noun}</span>
+    <span class="seg seg-right">root <span class="mono">${model.root}</span></span>
+  </footer>`;
+}
+
 /** Renders the dashboard. Pure: all data comes from the model. */
 export function renderHome(model: HomeModel): RawHtml {
-  const body =
-    model.rows.length === 0
-      ? html`<p class="empty">No repositories found under <span class="mono">${model.root}</span>.</p>`
-      : html`<table class="repos">
-        <thead>
-          <tr><th>Repository</th><th>Remote</th><th>Ownership</th></tr>
-        </thead>
-        <tbody>${model.rows.map((row) => repoRow(row))}</tbody>
-      </table>`;
   return html`<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>lazyfag</title>
+  <title>Repositories, lazyfag</title>
+  <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
-  <header class="top">
-    <h1>lazyfag</h1>
-    <p class="muted">${model.rows.length} repositories in <span class="mono">${model.root}</span></p>
-  </header>
-  <main>
-    ${warningsSection(model.warnings)}
-    ${body}
+  <main class="win is-key">
+    <header class="frame">
+      <div class="title-row"><span>Repositories</span><span class="app"> — lazyfag</span></div>
+      ${filterField(model.filter)}
+    </header>
+    <div class="body">
+      ${sourceList(model)}
+      <div class="pane">
+        ${warningsSection(model.warnings)}
+        ${table(model)}
+      </div>
+    </div>
+    ${statusLine(model)}
   </main>
   <script src="/assets/dashboard.js" defer></script>
 </body>

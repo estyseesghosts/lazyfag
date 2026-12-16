@@ -1,11 +1,11 @@
 /** HTTP routing for the dashboard, the read-only API and the event stream. */
 import { join } from 'node:path';
-import { figureSummary } from '../web/format.ts';
-import { type RepoRow, renderHome } from '../web/pages/home.ts';
+import { renderHome } from '../web/pages/home.ts';
+import { dashboardModel, parseDashboardFilter } from './dashboard.ts';
 import { handleEvents } from './events.ts';
 import { assetResponse, htmlResponse, jsonResponse, textResponse } from './respond.ts';
 import { fetchSiteAllowed, hostAllowed, methodAllowed } from './security.ts';
-import { type AppState, currentOwnership } from './state.ts';
+import type { AppState } from './state.ts';
 import { allRepoViews } from './views.ts';
 
 const PUBLIC_DIR = join(import.meta.dir, '..', 'web', 'public');
@@ -24,23 +24,6 @@ const ASSETS: Readonly<Record<string, { readonly file: string; readonly type: st
     type: 'font/ttf',
   },
 };
-
-function dashboardRows(state: AppState, nowMs: number): RepoRow[] {
-  const rows: RepoRow[] = [];
-  const rowFor = (repo: RepoRow['repo'], depth: number): RepoRow => ({
-    repo,
-    ownership: currentOwnership(state, repo),
-    depth,
-    figures: figureSummary(state.monitor.figures(repo.id), nowMs),
-  });
-  for (const group of state.monitor.groupList()) {
-    rows.push(rowFor(group.root, 0));
-    for (const child of group.children) {
-      rows.push(rowFor(child, 1));
-    }
-  }
-  return rows;
-}
 
 /** The monitor's current view: figures, build folders, running and failed jobs. */
 function monitorView(state: AppState): object {
@@ -70,13 +53,8 @@ async function route(request: Request, url: URL, state: AppState): Promise<Respo
     return handleEvents(request, state);
   }
   if (url.pathname === '/') {
-    return htmlResponse(
-      renderHome({
-        root: state.config.root,
-        rows: dashboardRows(state, Date.now()),
-        warnings: state.warnings,
-      }).markup,
-    );
+    const model = dashboardModel(state, parseDashboardFilter(url), Date.now());
+    return htmlResponse(renderHome(model).markup);
   }
   const asset = ASSETS[url.pathname];
   if (asset !== undefined) {
