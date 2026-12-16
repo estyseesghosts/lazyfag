@@ -26,6 +26,19 @@ export type JournalBackup =
 /** Lifecycle of one journal entry. */
 export type JournalStatus = 'pending' | 'succeeded' | 'failed' | 'undone';
 
+/**
+ * What a jj operation records beyond the git snapshot: the operation id before and after it, and the
+ * conflicts it created. Git entries have none of this.
+ */
+export interface JournalJjDetail {
+  /** Operation id the repository was on right before the operation ran. */
+  readonly beforeOperation: string;
+  /** Operation id after the operation, null when jj did not report one. */
+  readonly afterOperation: string | null;
+  /** Change ids that had no conflict before and have one now. */
+  readonly newConflicts: readonly string[];
+}
+
 /** One journal entry. */
 export interface JournalEntry {
   readonly id: string;
@@ -46,6 +59,8 @@ export interface JournalEntry {
   /** Id of the entry this one undoes, for undo entries. */
   readonly undoes: string | null;
   readonly error: string | null;
+  /** Present only for jj operations, which record operation ids instead of a git snapshot. */
+  readonly jj?: JournalJjDetail;
 }
 
 interface JournalFile {

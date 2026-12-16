@@ -8,6 +8,7 @@ import type { Repo } from '../domain/repo.ts';
 import { CommandFailure } from '../vcs/exec.ts';
 import { appearanceSetCookie, parseAppearance } from '../web/appearance.ts';
 import { InvalidOperation, parseDescriptor } from '../writes/descriptors.ts';
+import { isJjKind, parseJjDescriptor } from '../writes/jjDescriptors.ts';
 import { RefusedOperation, StaleOperation } from '../writes/operations.ts';
 import { sanitizeFailureReason } from '../writes/reason.ts';
 import { jsonResponse, textResponse } from './respond.ts';
@@ -51,6 +52,12 @@ async function readJsonBody(request: Request): Promise<unknown> {
 
 function findRepo(state: AppState, id: string): Repo | undefined {
   return state.monitor.repoList().find((repo) => repo.id === id);
+}
+
+function kindOf(operation: unknown): unknown {
+  return typeof operation === 'object' && operation !== null && 'kind' in operation
+    ? operation.kind
+    : undefined;
 }
 
 function confirmationOf(body: unknown): string | undefined {
@@ -103,9 +110,13 @@ async function repoWrite(
     if (action === 'undo') {
       return jsonResponse(await state.gateway.undo(repo));
     }
-    const descriptor = parseDescriptor(
-      typeof body === 'object' && body !== null && 'operation' in body ? body.operation : undefined,
-    );
+    const operation =
+      typeof body === 'object' && body !== null && 'operation' in body ? body.operation : undefined;
+    if (isJjKind(kindOf(operation))) {
+      const descriptor = parseJjDescriptor(operation);
+      return jsonResponse(await state.gateway.executeJj(repo, descriptor, confirmationOf(body)));
+    }
+    const descriptor = parseDescriptor(operation);
     const outcome = await state.gateway.execute(repo, descriptor, confirmationOf(body));
     return jsonResponse(outcome);
   } catch (error) {

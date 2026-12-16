@@ -7,7 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { Repo } from '../domain/repo.ts';
-import { writeRefusalReason } from '../domain/writable.ts';
+import { jjWriteRefusalReason, writeRefusalReason } from '../domain/writable.ts';
 import type {
   JournalBackup,
   JournalEntry,
@@ -17,6 +17,18 @@ import type {
 import { type GitTarget, requireSuccess, runGitRead, runGitWrite } from '../vcs/exec.ts';
 import { type OperationDescriptor, requiresConfirmation } from './descriptors.ts';
 import { ConfirmationTokens, KeyedMutex } from './guards.ts';
+import { type JjOperationDescriptor, requiresJjConfirmation } from './jjDescriptors.ts';
+import {
+  applyJjOperation,
+  conflictedChanges,
+  currentOperation,
+  type JjRunner,
+  jjCommandsFor,
+  jjRunnerFor,
+  newConflicts,
+  previewJjOperation,
+  snapshot,
+} from './jjOperations.ts';
 import {
   applyOperation,
   type OperationPreview,
@@ -24,12 +36,19 @@ import {
   previewOperation,
   RefusedOperation,
   readSnapshot,
+  StaleOperation,
 } from './operations.ts';
 import { sanitizeFailureReason } from './reason.ts';
 
 /** Result of a write request: either done, or waiting for a confirmation token. */
 export type WriteOutcome =
-  | { readonly status: 'done'; readonly entryId: string; readonly description: string }
+  | {
+      readonly status: 'done';
+      readonly entryId: string;
+      readonly description: string;
+      /** Change ids a jj rewrite left conflicted. Always present; empty for git and for clean rewrites. */
+      readonly newConflicts: readonly string[];
+    }
   | {
       readonly status: 'confirm';
       readonly token: string;
@@ -61,6 +80,17 @@ export function fingerprintOf(
 ): string {
   return createHash('sha256')
     .update(JSON.stringify({ repoId, descriptor, snapshot }))
+    .digest('hex');
+}
+
+/** Fingerprint of one jj operation against the operation id it was previewed at. Tokens are bound to it. */
+function fingerprintJj(
+  repoId: string,
+  descriptor: JjOperationDescriptor,
+  operation: string,
+): string {
+  return createHash('sha256')
+    .update(JSON.stringify({ repoId, descriptor, operation }))
     .digest('hex');
 }
 
@@ -144,6 +174,9 @@ export class WriteGateway {
 
   /** Undoes the most recent succeeded operation, if the repository has not moved since it ran. */
   async undo(repo: Repo): Promise<WriteOutcome> {
+    if (repo.jj !== null) {
+      return this.undoJj(repo, repo.jj);
+    }
     const refusal = writeRefusalReason(repo);
     if (refusal !== null) {
       throw new RefusedOperation(refusal);
@@ -175,6 +208,190 @@ export class WriteGateway {
       }
       return this.runUndo(repo, target, session, candidate);
     });
+  }
+
+  /**
+   * Runs one jj operation. Operations that rewrite other changes or destroy
+   * state need a confirmation token first, like git's destructive operations.
+   * The operation must have been previewed against the current operation id:
+   * a repository that moved since then is refused, not written over.
+   */
+  async executeJj(
+    repo: Repo,
+    descriptor: JjOperationDescriptor,
+    confirmation: string | undefined,
+  ): Promise<WriteOutcome> {
+    const refusal = jjWriteRefusalReason(repo);
+    const jj = repo.jj;
+    if (refusal !== null || jj === null) {
+      throw new RefusedOperation(refusal ?? 'This is not a jj repository.');
+    }
+    return this.locks.run(jj.repoDir, async () => {
+      const runner = jjRunnerFor(jj.workspacePath);
+      await snapshot(runner);
+      const current = await currentOperation(runner);
+      if (current !== descriptor.expectedOp) {
+        throw new StaleOperation(
+          'The repository changed since this operation was shown. Reload it and review it again.',
+        );
+      }
+      if (requiresJjConfirmation(descriptor)) {
+        const fingerprint = fingerprintJj(repo.id, descriptor, current);
+        if (confirmation === undefined) {
+          const issued = this.tokens.issue(fingerprint);
+          return {
+            status: 'confirm',
+            token: issued.token,
+            expiresAt: issued.expiresAt,
+            preview: previewJjOperation(descriptor),
+          };
+        }
+        if (!this.tokens.consume(confirmation, fingerprint)) {
+          throw new RefusedOperation(
+            'The confirmation is missing, expired, already used, or the repository changed. Review the operation again.',
+          );
+        }
+      }
+      return this.runJj(repo, runner, descriptor, current);
+    });
+  }
+
+  private async runJj(
+    repo: Repo,
+    runner: JjRunner,
+    descriptor: JjOperationDescriptor,
+    before: string,
+  ): Promise<WriteOutcome> {
+    const id = crypto.randomUUID();
+    const startedAt = this.now().toISOString();
+    const conflictsBefore = await conflictedChanges(runner);
+    const pending: JournalEntry = {
+      id,
+      status: 'pending',
+      kind: descriptor.kind,
+      description: previewJjOperation(descriptor).title,
+      repoId: repo.id,
+      worktreePath: runner.workspacePath,
+      startedAt,
+      finishedAt: null,
+      commands: jjCommandsFor(descriptor),
+      params: { ...descriptor },
+      before: null,
+      after: null,
+      backup: { kind: 'none' },
+      undoes: null,
+      error: null,
+      jj: { beforeOperation: before, afterOperation: null, newConflicts: [] },
+    };
+    await this.options.journal.write(pending);
+    let failure: unknown = null;
+    try {
+      await applyJjOperation(runner, descriptor);
+    } catch (error) {
+      failure = error;
+    }
+    const after = await currentOperation(runner).catch(() => null);
+    const conflicted = newConflicts(conflictsBefore, await conflictedChanges(runner));
+    await this.options.journal.write({
+      ...pending,
+      status: failure === null ? 'succeeded' : 'failed',
+      finishedAt: this.now().toISOString(),
+      jj: { beforeOperation: before, afterOperation: after, newConflicts: conflicted },
+      error: failure === null ? null : failureText(failure),
+    });
+    if (failure !== null) {
+      throw failure instanceof Error ? failure : new Error(failureText(failure));
+    }
+    return {
+      status: 'done',
+      entryId: id,
+      description: pending.description,
+      newConflicts: conflicted,
+    };
+  }
+
+  /**
+   * Undoes the latest jj operation this lazyfag run journaled, by restoring the operation id from
+   * before it. Refused when the repository has moved since, because restoring would drop later work.
+   */
+  private async undoJj(repo: Repo, workspace: NonNullable<Repo['jj']>): Promise<WriteOutcome> {
+    return this.locks.run(workspace.repoDir, async () => {
+      const { entries } = await this.options.journal.readAll();
+      const undone = new Set(
+        entries.flatMap((entry) => (entry.undoes === null ? [] : [entry.undoes])),
+      );
+      const candidate = [...entries]
+        .reverse()
+        .find(
+          (entry) =>
+            entry.repoId === repo.id &&
+            entry.status === 'succeeded' &&
+            entry.kind !== 'undo' &&
+            entry.jj !== undefined &&
+            !undone.has(entry.id),
+        );
+      if (candidate === undefined || candidate.jj === undefined) {
+        throw new RefusedOperation('There is nothing to undo in this repository.');
+      }
+      const runner = jjRunnerFor(workspace.workspacePath);
+      await snapshot(runner);
+      const current = await currentOperation(runner);
+      if (candidate.jj.afterOperation !== current) {
+        throw new RefusedOperation(
+          'The repository changed after this operation, so it cannot be undone safely.',
+        );
+      }
+      return this.runJjUndo(repo, runner, candidate, current);
+    });
+  }
+
+  private async runJjUndo(
+    repo: Repo,
+    runner: JjRunner,
+    entry: JournalEntry,
+    current: string,
+  ): Promise<WriteOutcome> {
+    const id = crypto.randomUUID();
+    const description = `undo ${entry.description}`;
+    const command = ['op', 'restore', entry.jj?.beforeOperation ?? ''];
+    const pending: JournalEntry = {
+      id,
+      status: 'pending',
+      kind: 'undo',
+      description,
+      repoId: repo.id,
+      worktreePath: runner.workspacePath,
+      startedAt: this.now().toISOString(),
+      finishedAt: null,
+      commands: [command],
+      params: { undoes: entry.id, kind: entry.kind },
+      before: null,
+      after: null,
+      backup: { kind: 'none' },
+      undoes: entry.id,
+      error: null,
+      jj: { beforeOperation: current, afterOperation: null, newConflicts: [] },
+    };
+    await this.options.journal.write(pending);
+    let failure: string | null = null;
+    try {
+      await runner.write(command);
+    } catch (error) {
+      failure = failureText(error);
+    }
+    const after = await currentOperation(runner).catch(() => null);
+    await this.options.journal.write({
+      ...pending,
+      status: failure === null ? 'succeeded' : 'failed',
+      finishedAt: this.now().toISOString(),
+      jj: { beforeOperation: current, afterOperation: after, newConflicts: [] },
+      error: failure,
+    });
+    if (failure !== null) {
+      throw new RefusedOperation(failure);
+    }
+    await this.options.journal.write({ ...entry, status: 'undone' });
+    return { status: 'done', entryId: id, description, newConflicts: [] };
   }
 
   /** Journals a completed operation as a separate entry; list endpoints read these back. */
@@ -231,7 +448,7 @@ export class WriteGateway {
     if (failure !== null) {
       throw failure instanceof Error ? failure : new Error(failureText(failure));
     }
-    return { status: 'done', entryId: id, description: pending.description };
+    return { status: 'done', entryId: id, description: pending.description, newConflicts: [] };
   }
 
   private async runUndo(
@@ -280,7 +497,7 @@ export class WriteGateway {
     });
     if (failure === null) {
       await this.options.journal.write({ ...entry, status: 'undone' });
-      return { status: 'done', entryId: id, description: base.description };
+      return { status: 'done', entryId: id, description: base.description, newConflicts: [] };
     }
     throw new RefusedOperation(failure);
   }
