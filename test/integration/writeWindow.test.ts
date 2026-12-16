@@ -190,7 +190,7 @@ describe('repositories that take no git writes', () => {
     await rm(cacheDir, { recursive: true, force: true });
   });
 
-  test('jj and colocated windows show no write control at all', async () => {
+  test('the log of a jj window has no write control, and an empty working copy offers no path action', async () => {
     for (const path of [
       '/repos/beta-jj/status',
       '/repos/beta-jj/log',
@@ -198,14 +198,22 @@ describe('repositories that take no git writes', () => {
       '/repos/gamma-colocated/log',
     ]) {
       const markup = await (await handleRequest(get(path), state)).text();
-      expect(markup).not.toContain('data-write=');
       expect(markup).not.toContain('class="toolbar" role="toolbar"');
+      if (path.endsWith('/log')) {
+        expect(markup).not.toContain('data-write=');
+      }
+      expect(markup).not.toContain('data-write="jj-');
     }
   });
 
-  test('the commit view of a jj repository names why it has no composer', async () => {
+  test('the commit view of a jj repository is the jj composer: describe, new and commit, never a git mode', async () => {
     const markup = await (await handleRequest(get('/repos/beta-jj/commit'), state)).text();
-    expect(markup).not.toContain('id="composer"');
+    expect(markup).toContain('id="composer"');
+    expect(markup).toContain('data-vcs="jj"');
+    expect(markup).toContain('value="describe"');
+    expect(markup).toContain('value="new"');
+    expect(markup).toContain('value="commit"');
+    expect(markup).not.toContain('Commit staged changes');
     expect(markup).toContain('use the jj operations');
   });
 });

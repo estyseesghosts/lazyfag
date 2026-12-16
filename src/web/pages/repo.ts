@@ -1,7 +1,9 @@
 /**
  * The repository window: a title row, a source list of views, one content pane
- * and a status line. Read-only; no view offers a write action. Layout follows
- * docs/design/design.md section 4.2 and the views of 4.3 to 4.7.
+ * and a status line. Writes appear only where a view names them: the git staging
+ * and composer views for a writable git repository, and the jj working copy and
+ * composer for a jj repository. Layout follows docs/design/design.md section 4.2
+ * and the views of 4.3 to 4.7.
  */
 
 import type { RepoView, RepoWindowModel, ViewLoad } from '../../domain/repoWindow.ts';
@@ -466,6 +468,38 @@ function patchPane(staging: StagingView): RawHtml {
   </section>`;
 }
 
+/**
+ * The jj working copy: the paths @ changes, one row each with its own actions. jj has no index, so
+ * there are no hunk checkboxes. Squash moves a path into the parent, split out moves it into a new
+ * change with the message above, and restore drops its edits from @ behind the destructive sheet.
+ * Each row's path opens its patch in the diff view.
+ */
+function jjWorkingCopyView(model: RepoWindowModel, load: ViewLoad<StatusView>): RawHtml {
+  const data = load.data;
+  if (data === null) {
+    return html`${errorBlock(load)}`;
+  }
+  const repoId = model.repo.id;
+  const rows = data.changes.map(
+    (change) => html`<div class="file-row">
+      <a class="file-link" data-list-item href="${repoViewHref(repoId, 'diff', `?rev=@&file=${encodeURIComponent(change.path)}`)}"><span class="path">${change.oldPath === null ? change.path : `${change.oldPath} → ${change.path}`}</span> <span class="file-state">${change.state}</span></a>
+      <span class="row-inline">
+        <button type="button" class="btn btn-small" data-write="jj-squash" data-path="${change.path}">Squash into parent</button>
+        <button type="button" class="btn btn-small" data-write="jj-split" data-path="${change.path}">Split out</button>
+        <button type="button" class="btn btn-tertiary btn-small" data-write="jj-restore" data-path="${change.path}">Restore</button>
+      </span>
+    </div>`,
+  );
+  return html`<header class="pane-header is-focused">Working copy <span class="meta">${data.head}</span></header>
+    <div class="pane-body pad-lg">
+      <label class="field-label" for="split-message">Message for a split out part</label>
+      <input id="split-message" class="field" name="split-message" autocomplete="off">
+      <p class="field-help">Split out uses this message for the part it moves. Squash and restore do not use it.</p>
+      ${rows.length === 0 ? html`<p class="empty">Nothing changed.</p>` : rows}
+      ${data.truncated ? html`<p class="muted">The list is cut at its limit; the rest is not shown.</p>` : ''}
+    </div>`;
+}
+
 function stagingLayout(repoId: string, load: ViewLoad<StagingView>): RawHtml {
   if (load.data === null) {
     return html`${errorBlock(load)}`;
@@ -485,10 +519,50 @@ function writeToolbar(repoId: string): RawHtml {
 }
 
 /** The composer: subject, body, live length readout, and the commit action. Preview beside it. */
+/**
+ * The jj composer. Commit describes the working copy and opens an empty change above it, Describe
+ * only sets the message, and New opens an empty change above the working copy with the message.
+ * Ctrl Enter runs the mode the composer was opened in. The sheet is not used: none of the three is destructive.
+ */
+function jjComposerView(model: RepoWindowModel, data: ComposerView): RawHtml {
+  const repoId = model.repo.id;
+  const noun = data.stagedFiles === 1 ? 'path' : 'paths';
+  return html`<section class="pane is-wide" aria-label="Message">
+      <header class="pane-header is-focused">Message</header>
+      <form class="pane-body pad-lg composer" id="composer" data-mode="${data.mode}" data-repo="${repoId}" data-vcs="jj">
+        <label class="field-label" for="composer-subject">Subject</label>
+        <div class="row-inline">
+          <input id="composer-subject" class="field grow-field" name="subject" value="${data.subject}" autocomplete="off">
+          <span class="readout" data-readout>${data.subject.length} / ${SUBJECT_GUIDE}</span>
+        </div>
+        <label class="field-label field-gap" for="composer-body">Body</label>
+        <textarea id="composer-body" class="field-area field-area-tall" name="body">${data.body}</textarea>
+        <p class="field-help">Describe sets the message of the working copy. Commit does that and opens an empty change above it. New opens an empty change above the working copy, with this message.</p>
+        <div class="sheet-buttons sheet-buttons-left">
+          <a class="btn btn-tertiary" href="${repoViewHref(repoId, 'status')}">Cancel</a>
+          <button type="submit" class="btn" value="describe">Describe change</button>
+          <button type="submit" class="btn" value="new">New change</button>
+          <button type="submit" class="btn btn-primary" value="commit">Commit working copy<span class="shortcut">Ctrl Enter</span></button>
+        </div>
+      </form>
+    </section>
+    <aside class="inspector" aria-label="Preview">
+      <header class="pane-header">Preview</header>
+      <div class="inspector-body">
+        <p class="preview-subject" data-preview-subject>${data.subject}</p>
+        <p class="preview-body" data-preview-body>${data.body}</p>
+        <p class="evidence">Working copy: ${data.stagedFiles} ${noun}</p>
+      </div>
+    </aside>`;
+}
+
 function composerView(model: RepoWindowModel, load: ViewLoad<ComposerView>): RawHtml {
   const data = load.data;
   if (data === null) {
     return html`<section class="pane is-wide" aria-label="Message">${errorBlock(load)}</section>`;
+  }
+  if (model.vcs === 'jj') {
+    return jjComposerView(model, data);
   }
   const label =
     data.mode === 'commit'
@@ -675,6 +749,9 @@ function commitView(model: RepoWindowModel): RawHtml {
 function content(model: RepoWindowModel, nowMs: number): RawHtml {
   switch (model.view) {
     case 'status':
+      if (model.vcs === 'jj') {
+        return jjWorkingCopyView(model, model.status);
+      }
       return model.staging === null
         ? statusView(model.status)
         : stagingLayout(model.repo.id, model.staging);
@@ -705,8 +782,10 @@ export function renderRepoWindow(
   appearance: Appearance,
 ): RawHtml {
   const writable = model.writeRefusal === null && model.vcs === 'git';
+  // jj has no git write, but its working copy takes jj operations, and the composer is where the message goes.
+  const composes = writable || model.vcs === 'jj';
   const repoViews = REPOSITORY_VIEWS.map((view) => sourceLink(model, view));
-  const writeViews = writable ? [sourceLink(model, 'commit')] : [];
+  const writeViews = composes ? [sourceLink(model, 'commit')] : [];
   const splitPane = model.composer !== null || model.staging !== null || model.commit !== null;
   const stagingData = model.staging?.data ?? null;
   const footerState =
@@ -720,7 +799,7 @@ export function renderRepoWindow(
       scripts: ['keys', 'writes'],
       appearance,
     },
-    html`<main class="win is-key" data-view="${model.view}">
+    html`<main class="win is-key" data-view="${model.view}" data-vcs="${model.vcs}" data-operation="${model.operationId ?? ''}">
     <header class="frame">
       <div class="title-row">
         <h1>${model.repo.id} <span class="badge">${model.vcs}</span></h1>

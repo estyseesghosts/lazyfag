@@ -22,6 +22,7 @@ import {
   applyJjOperation,
   conflictedChanges,
   currentOperation,
+  isSnapshotOn,
   type JjRunner,
   jjCommandsFor,
   jjRunnerFor,
@@ -230,7 +231,11 @@ export class WriteGateway {
       const runner = jjRunnerFor(jj.workspacePath);
       await snapshot(runner);
       const current = await currentOperation(runner);
-      if (current !== descriptor.expectedOp) {
+      // The page was read without a snapshot, so saved edits since then may sit in one snapshot on top of it.
+      if (
+        current !== descriptor.expectedOp &&
+        !(await isSnapshotOn(runner, current, descriptor.expectedOp))
+      ) {
         throw new StaleOperation(
           'The repository changed since this operation was shown. Reload it and review it again.',
         );

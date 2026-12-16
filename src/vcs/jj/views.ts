@@ -327,6 +327,39 @@ export async function readJjRefs(
   return [...parseJjBookmarks(bookmarks.stdout, current), ...tagRefs];
 }
 
+/**
+ * The full id of the operation the repository is on. The read does not snapshot the working copy,
+ * so the id is the one the page can see; a jj write checks it after its own snapshot.
+ */
+export async function readJjHeadOperation(
+  workspacePath: string,
+  options: CommandOptions = {},
+): Promise<string | null> {
+  const result = await runJjRead(
+    workspacePath,
+    ['op', 'log', '--no-graph', '-n', '1', '-T', 'id'],
+    options,
+  );
+  const id = result.stdout.trim();
+  return result.ok && /^[0-9a-f]{8,128}$/.test(id) ? id : null;
+}
+
+/** The message of the working-copy change as jj stores it, without its trailing newlines. */
+export async function readJjWorkingDescription(
+  workspacePath: string,
+  options: CommandOptions = {},
+): Promise<string> {
+  const result = requireSuccess(
+    await runJjRead(
+      workspacePath,
+      ['log', '-r', '@', '--no-graph', '-n', '1', '-T', 'description'],
+      options,
+    ),
+    'jj log @',
+  );
+  return result.stdout.replace(/\n+$/, '');
+}
+
 /** Reads the operation log, newest first. */
 export async function readJjOperations(
   workspacePath: string,

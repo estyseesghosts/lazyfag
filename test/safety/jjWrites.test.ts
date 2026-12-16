@@ -715,6 +715,71 @@ describe('jj write refusals', () => {
     }
   });
 
+  test('an operation read before saved edits runs, because only the snapshot of those edits came between', async () => {
+    const env = await makeEnv(JJ_PLAIN);
+    try {
+      const ids = await resolveIds(env.path);
+      // The window reads the operation without snapshotting, so this is the id the page holds.
+      const seen = (
+        await jjRun(env.path, [
+          'op',
+          'log',
+          '--ignore-working-copy',
+          '--no-graph',
+          '-n',
+          '1',
+          '-T',
+          'id',
+        ])
+      ).trim();
+      await writeFile(env, 'd.txt', 'd\n');
+      const squash = parseJjDescriptor({
+        kind: 'jj-squash',
+        expectedOp: seen,
+        from: ids.at,
+        into: ids.second,
+        paths: ['d.txt'],
+      });
+      const outcome = await env.gateway.executeJj(env.repo, squash, undefined);
+      expect(outcome.status).toBe('done');
+      expect(await filesIn(env.path, ids.second)).toContain('d.txt');
+    } finally {
+      await rm(env.root, { recursive: true, force: true });
+    }
+  });
+
+  test('an operation read before another operation is refused, even with saved edits to snapshot', async () => {
+    const env = await makeEnv(JJ_PLAIN);
+    try {
+      const ids = await resolveIds(env.path);
+      const seen = (
+        await jjRun(env.path, [
+          'op',
+          'log',
+          '--ignore-working-copy',
+          '--no-graph',
+          '-n',
+          '1',
+          '-T',
+          'id',
+        ])
+      ).trim();
+      await jjRun(env.path, ['describe', '-r', ids.second, '-m', 'moved on']);
+      await writeFile(env, 'd.txt', 'd\n');
+      const squash = parseJjDescriptor({
+        kind: 'jj-squash',
+        expectedOp: seen,
+        from: ids.at,
+        into: ids.second,
+        paths: ['d.txt'],
+      });
+      await expectRejects(() => env.gateway.executeJj(env.repo, squash, undefined), StaleOperation);
+      expect(await filesIn(env.path, ids.second)).not.toContain('d.txt');
+    } finally {
+      await rm(env.root, { recursive: true, force: true });
+    }
+  });
+
   test('a write that names --ignore-immutable never reaches jj', async () => {
     const env = await makeEnv(JJ_PLAIN);
     try {

@@ -63,6 +63,32 @@
     return match ? decodeURIComponent(match[1]) : null;
   }
 
+  // The jj operation this page was rendered at. A jj write sends it back, and the server refuses it when the
+  // repository has moved on. Empty outside jj, where no jj write is made.
+  function operationId() {
+    const main = document.querySelector('main[data-operation]');
+    return main ? main.getAttribute('data-operation') : '';
+  }
+
+  // The split message is read from the field above the working-copy paths, so a split out part has its own message.
+  function splitMessage() {
+    const field = document.getElementById('split-message');
+    return field ? field.value.trim() : '';
+  }
+
+  // The jj descriptor the composer's mode names. Describe sets @'s message; Commit describes @ and opens an empty change
+  // above it; New opens an empty change above @ with the message.
+  function jjComposerDescriptor(mode, message) {
+    const expectedOp = operationId();
+    if (mode === 'describe') {
+      return { kind: 'jj-describe', expectedOp, revision: '@', message };
+    }
+    if (mode === 'new') {
+      return { kind: 'jj-new', expectedOp, revision: '@', message };
+    }
+    return { kind: 'jj-commit', expectedOp, message, paths: null };
+  }
+
   function titleOf(descriptor) {
     const count = Array.isArray(descriptor.paths)
       ? descriptor.paths.length
@@ -108,6 +134,18 @@
         return `Switched to ${descriptor.name}.`;
       case 'branch-delete':
         return `Deleted branch ${descriptor.name}.`;
+      case 'jj-describe':
+        return 'Described the working copy.';
+      case 'jj-commit':
+        return 'Committed the working copy.';
+      case 'jj-new':
+        return 'Started a new change.';
+      case 'jj-squash':
+        return `Squashed ${count} path(s) into the parent.`;
+      case 'jj-split':
+        return `Split ${count} path(s) out.`;
+      case 'jj-restore':
+        return `Restored ${count} path(s) from the parent.`;
       default:
         return 'Done.';
     }
@@ -292,6 +330,19 @@
       case 'stage-all':
       case 'unstage-all':
         return { kind };
+      // jj working copy: one path of @, moved into the parent, split out into a new change, or restored from the parent.
+      case 'jj-squash':
+        return { kind, expectedOp: operationId(), from: '@', into: '@-', paths: [path] };
+      case 'jj-split':
+        return {
+          kind,
+          expectedOp: operationId(),
+          revision: '@',
+          paths: [path],
+          message: splitMessage(),
+        };
+      case 'jj-restore':
+        return { kind, expectedOp: operationId(), from: '@-', paths: [path] };
       default:
         return null;
     }
@@ -315,6 +366,10 @@
     const descriptor = descriptorFor(control);
     if (descriptor !== null) {
       event.preventDefault();
+      if (kind === 'jj-split' && descriptor.message === '') {
+        showNotice('Write a message for the part you split out first.', { failed: true });
+        return;
+      }
       fromControl(repoId, descriptor);
     }
   });
@@ -347,15 +402,18 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const repoId = form.getAttribute('data-repo');
-      const mode = form.getAttribute('data-mode');
+      // A jj composer has three buttons, each with its mode as its value. Ctrl Enter has no button, so it runs the form's mode.
+      const mode = event.submitter?.value || form.getAttribute('data-mode');
       const message = composerMessage(form);
       if (message.trim() === '') {
         showNotice('The subject is empty. Write one before committing.', { failed: true });
         return;
       }
+      const isJj = form.getAttribute('data-vcs') === 'jj';
+      const descriptor = isJj ? jjComposerDescriptor(mode, message) : { kind: mode, message };
       try {
-        await operation(repoId, { kind: mode, message });
-        keepNotice({ text: titleOf({ kind: mode }), undoable: true });
+        await operation(repoId, descriptor);
+        keepNotice({ text: titleOf(descriptor), undoable: true });
         window.location.assign(`/repos/${encodeURIComponent(repoId)}/status`);
       } catch (error) {
         showNotice(error.message || 'The write failed.', { failed: true });

@@ -36,12 +36,14 @@ import {
   readJjDiffList,
   readJjEvolog,
   readJjFilePatch,
+  readJjHeadOperation,
   readJjInterdiffFilePatch,
   readJjInterdiffList,
   readJjLog,
   readJjOperations,
   readJjRefs,
   readJjStatus,
+  readJjWorkingDescription,
 } from '../vcs/jj/views.ts';
 import { isGitObjectId, isJjChangeId, isJjCommitId } from '../vcs/revision.ts';
 import type { AppState } from './state.ts';
@@ -65,7 +67,10 @@ export interface RepoWindowQuery {
   readonly file: string | null;
   /** The index side the staging view shows. */
   readonly side: StagingSide;
-  /** The composer mode: a new commit, or amend or reword of HEAD. */
+  /**
+   * The composer mode. In git: a new commit, or amend or reword of HEAD. In jj: describe the working
+   * copy, commit it, or open a new change with the message. Each repository kind uses its own modes.
+   */
   readonly mode: ComposerView['mode'];
   /** The commit the log inspector shows. Null when the request names none. */
   readonly selected: string | null;
@@ -90,8 +95,21 @@ export function parseRepoWindowQuery(url: URL): RepoWindowQuery {
     file:
       file !== null && file.length > 0 && file.length <= 4096 && !file.includes('\0') ? file : null,
     side: side === 'staged' ? 'staged' : 'unstaged',
-    mode: mode === 'amend' || mode === 'reword' ? mode : 'commit',
+    mode:
+      mode === 'amend' || mode === 'reword' || mode === 'describe' || mode === 'new'
+        ? mode
+        : 'commit',
   };
+}
+
+/** The composer mode a git repository takes: jj's describe and new do not apply to git. */
+function gitComposerMode(mode: ComposerView['mode']): 'commit' | 'amend' | 'reword' {
+  return mode === 'amend' || mode === 'reword' ? mode : 'commit';
+}
+
+/** The composer mode a jj repository takes: amend and reword do not apply to jj. */
+function jjComposerMode(mode: ComposerView['mode']): 'describe' | 'commit' | 'new' {
+  return mode === 'describe' || mode === 'new' ? mode : 'commit';
 }
 
 function isRevisionText(value: string): boolean {
@@ -217,7 +235,18 @@ export async function loadRepoWindow(
       : null;
   const composer =
     wanted('commit') && vcs === 'git' && writeRefusal === null
-      ? await attempt(() => loadComposer(gitTarget, query.mode, status.data, options))
+      ? await attempt(() =>
+          loadComposer(gitTarget, gitComposerMode(query.mode), status.data, options),
+        )
+      : wanted('commit') && vcs === 'jj'
+        ? await attempt(() =>
+            loadJjComposer(workspace, jjComposerMode(query.mode), status.data, options),
+          )
+        : null;
+  // The operation a jj write is checked against. Read without a snapshot, as every read is.
+  const operationId =
+    jj !== null && (wanted('status') || wanted('commit'))
+      ? await readJjHeadOperation(workspace, options)
       : null;
   const log = wanted('log')
     ? await attempt(() =>
@@ -264,6 +293,7 @@ export async function loadRepoWindow(
     writeRefusal,
     status,
     staging,
+    operationId,
     log,
     logPage: query.page,
     selected,
@@ -295,6 +325,24 @@ async function loadComposer(
     throw new Error('There is no commit at HEAD to edit.');
   }
   return { mode, ...splitMessage(message), stagedFiles, stagedHunks };
+}
+
+/**
+ * The jj composer's starting message: the working copy's own message for describe and commit, empty
+ * for new. A jj composer counts the working copy's paths, since jj has no index to count.
+ */
+async function loadJjComposer(
+  workspace: string,
+  mode: 'describe' | 'commit' | 'new',
+  status: StatusView | null,
+  options: { signal: AbortSignal },
+): Promise<ComposerView> {
+  const files = status?.changes.length ?? 0;
+  if (mode === 'new') {
+    return { mode, subject: '', body: '', stagedFiles: files, stagedHunks: 0 };
+  }
+  const message = await readJjWorkingDescription(workspace, options);
+  return { mode, ...splitMessage(message), stagedFiles: files, stagedHunks: 0 };
 }
 
 async function loadDiff(

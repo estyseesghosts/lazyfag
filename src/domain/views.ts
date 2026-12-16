@@ -210,9 +210,14 @@ export interface StagingView {
   readonly binary: boolean;
 }
 
-/** The commit composer: the message being written and how many files the commit would include. */
+/**
+ * The commit composer: the message being written and how many files the commit would include.
+ * The git modes are commit, amend and reword. The jj modes are describe (set the working copy's
+ * message), commit (describe it and open an empty change above it) and new (open an empty change
+ * above it with this message). A jj composer counts the working copy's paths and has no hunks.
+ */
 export interface ComposerView {
-  readonly mode: 'commit' | 'amend' | 'reword';
+  readonly mode: 'commit' | 'amend' | 'reword' | 'describe' | 'new';
   readonly subject: string;
   readonly body: string;
   readonly stagedFiles: number;

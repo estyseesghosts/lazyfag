@@ -63,6 +63,11 @@ export interface RepoWindowModel {
   readonly status: ViewLoad<StatusView>;
   /** The index view of a writable git repository's status. Null when the window shows another view. */
   readonly staging: ViewLoad<StagingView> | null;
+  /**
+   * The jj operation the window was rendered at, read without snapshotting. A jj write sends it back,
+   * and the gateway checks it. Null outside jj, and on views that take no jj write.
+   */
+  readonly operationId: string | null;
   readonly log: ViewLoad<LogPage>;
   readonly logPage: number;
   /** The commit the log inspector shows: the requested one, or the first on the page. Null outside the log view. */

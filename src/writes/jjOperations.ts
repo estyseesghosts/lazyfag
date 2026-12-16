@@ -118,6 +118,34 @@ export async function snapshot(runner: JjRunner): Promise<void> {
   await runner.write(['status']);
 }
 
+/**
+ * True when `current` is a working-copy snapshot made directly on `expected`, and nothing else. A page
+ * is rendered without snapshotting, so edits saved after it was read make jj record one snapshot
+ * operation on top of the page's operation. Such a snapshot changes only the working copy's contents,
+ * which the operation log records as its own step, so a write may run on it. Any other operation in
+ * between is a real change, and the write is refused.
+ */
+export async function isSnapshotOn(
+  runner: JjRunner,
+  current: string,
+  expected: string,
+): Promise<boolean> {
+  const result = await runner.read([
+    'op',
+    'log',
+    '--no-graph',
+    '-n',
+    '1',
+    '-T',
+    'id ++ "\\x1f" ++ description.first_line() ++ "\\x1f" ++ parents.map(|p| p.id()).join(" ")',
+  ]);
+  if (!result.ok) {
+    return false;
+  }
+  const [id = '', description = '', parents = ''] = result.stdout.trim().split('\x1f');
+  return id === current && description === 'snapshot working copy' && parents === expected;
+}
+
 /** The change ids that currently have conflicts, newest first, capped at 50. */
 export async function conflictedChanges(runner: JjRunner): Promise<string[]> {
   const result = await runner.read([
