@@ -552,6 +552,21 @@ function branchItems(model: RepoWindowModel): RawHtml {
   })}`;
 }
 
+/** The stash entries of a git repository, as read-only source-list rows. Stash actions live in the Refs view. */
+function stashItems(model: RepoWindowModel): RawHtml {
+  const load = model.stashes;
+  if (load.data === null) {
+    return html`<li class="source-item"><span class="muted">${load.error === null ? 'None' : 'Unavailable'}</span></li>`;
+  }
+  if (load.data.length === 0) {
+    return html`<li class="source-item"><span class="muted">None</span></li>`;
+  }
+  return html`${load.data.map(
+    (entry) =>
+      html`<li class="source-item"><span>stash@{${entry.index}}</span><span class="trail">${entry.message}</span></li>`,
+  )}`;
+}
+
 /** The remotes of a repository, as read-only source-list rows with their hosting owner. */
 function remoteItems(model: RepoWindowModel): RawHtml {
   if (model.repo.remotes.length === 0) {
@@ -634,6 +649,7 @@ export function renderRepoWindow(
         ${writeViews.length === 0 ? '' : html`<p class="source-heading">Write</p><ul class="source-list">${writeViews}</ul>`}
         <p class="source-heading">${model.vcs === 'jj' ? 'Bookmarks' : 'Branches'}</p>
         <ul class="source-list">${branchItems(model)}</ul>
+        ${model.vcs === 'git' ? html`<p class="source-heading">Stashes</p><ul class="source-list">${stashItems(model)}</ul>` : ''}
         <p class="source-heading">Remotes</p>
         <ul class="source-list">${remoteItems(model)}</ul>
       </nav>

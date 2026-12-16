@@ -1,0 +1,100 @@
+/**
+ * The repository window's Refs and Stashes surfaces, over HTTP: the Stashes
+ * source section, the branch and stash rows, and the controls each one offers.
+ * Each describe block builds its own fixture so the flows stay independent.
+ */
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AppConfig } from '../../src/config.ts';
+import { handleRequest } from '../../src/server/routes.ts';
+import { type AppState, createState, refreshOwnership } from '../../src/server/state.ts';
+import { buildFixtures } from '../fixtures/build.ts';
+import { buildWriteFixture } from '../fixtures/writes.ts';
+
+const PORT = 7782;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+
+function get(path: string): Request {
+  return new Request(`${ORIGIN}${path}`, { headers: { host: `127.0.0.1:${PORT}` } });
+}
+
+function configFor(root: string, cacheDir: string): AppConfig {
+  return {
+    root,
+    port: PORT,
+    maxDepth: 6,
+    cacheDir,
+    journalDir: join(cacheDir, 'journal'),
+    identity: { emails: ['jules@foxtails.me'], githubLogins: ['estyseesghosts'] },
+  };
+}
+
+async function git(repo: string, args: readonly string[]): Promise<string> {
+  const proc = Bun.spawn({ cmd: ['git', ...args], cwd: repo, stdout: 'pipe', stderr: 'pipe' });
+  const [code, stdout] = await Promise.all([proc.exited, new Response(proc.stdout).text()]);
+  if (code !== 0) {
+    throw new Error(`git ${args.join(' ')} failed`);
+  }
+  return stdout;
+}
+
+describe('the Stashes source section', () => {
+  let root: string;
+  let cacheDir: string;
+  let state: AppState;
+  let repo: string;
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'lazyfag-refs-window-'));
+    cacheDir = await mkdtemp(join(tmpdir(), 'lazyfag-refs-window-cache-'));
+    const fixture = await buildWriteFixture(root);
+    repo = fixture.repo;
+    state = await createState(configFor(root, cacheDir));
+    await refreshOwnership(state);
+  });
+
+  afterAll(async () => {
+    state.monitor.dispose();
+    await rm(root, { recursive: true, force: true });
+    await rm(cacheDir, { recursive: true, force: true });
+  });
+
+  test('lists "None" when the repository has no stash, and each entry once one exists', async () => {
+    const empty = await (await handleRequest(get('/repos/write-repo/status'), state)).text();
+    expect(empty).toContain('>Stashes</p>');
+    expect(empty).toContain('<span class="muted">None</span>');
+
+    await Bun.write(`${repo}/other.txt`, 'changed for the stash\n');
+    await git(repo, ['stash', 'push', '--message', 'listed in the source list']);
+    const markup = await (await handleRequest(get('/repos/write-repo/refs'), state)).text();
+    expect(markup).toContain('stash@{0}');
+    expect(markup).toContain('listed in the source list');
+  });
+});
+
+describe('the Stashes section of a jj repository', () => {
+  let root: string;
+  let cacheDir: string;
+  let state: AppState;
+
+  beforeAll(async () => {
+    root = await mkdtemp(join(tmpdir(), 'lazyfag-refs-jj-'));
+    cacheDir = await mkdtemp(join(tmpdir(), 'lazyfag-refs-jj-cache-'));
+    await buildFixtures(root);
+    state = await createState(configFor(root, cacheDir));
+  });
+
+  afterAll(async () => {
+    state.monitor.dispose();
+    await rm(root, { recursive: true, force: true });
+    await rm(cacheDir, { recursive: true, force: true });
+  });
+
+  test('a jj window is served and has no Stashes section', async () => {
+    const response = await handleRequest(get('/repos/beta-jj/status'), state);
+    expect(response.status).toBe(200);
+    expect(await response.text()).not.toContain('>Stashes</p>');
+  });
+});
