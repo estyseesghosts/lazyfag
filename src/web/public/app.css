@@ -82,11 +82,11 @@ a:hover {
   font-weight: 400;
 }
 
-.title-row .app a {
+.title-link {
   color: var(--ink-muted);
 }
 
-.title-row .app a:hover {
+.title-link:hover {
   text-decoration: underline;
 }
 
@@ -294,11 +294,6 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
-.repo-name .badge {
-  margin-left: 6px;
-  vertical-align: 1px;
-}
-
 .empty a {
   color: var(--link);
 }
@@ -327,6 +322,50 @@ a:hover {
 .indent {
   color: var(--ink-dim);
   font-weight: 400;
+}
+
+/* The HIG disclosure triangle: points right when collapsed and down when expanded. */
+.disclosure,
+.disclosure-gap {
+  display: inline-block;
+  height: 16px;
+  vertical-align: -3px;
+  width: 16px;
+}
+
+.disclosure {
+  background: transparent;
+  border: 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.disclosure:hover {
+  color: var(--ink);
+}
+
+.disclosure::before {
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  border-top: 4px solid transparent;
+  content: "";
+  display: block;
+  height: 0;
+  margin: 4px 0 0 5px;
+  transition: transform 80ms;
+  width: 0;
+}
+
+.disclosure[aria-expanded="true"]::before {
+  transform: rotate(90deg);
+}
+
+.child-count {
+  color: var(--ink-dim);
+  font: 400 11px / 14px var(--font-mono);
+  margin-left: 6px;
+  white-space: nowrap;
 }
 
 .verdict {
@@ -372,6 +411,12 @@ a:hover {
 .empty {
   color: var(--ink-muted);
   padding: 16px 12px;
+}
+
+/* A kind badge sits on the name's line, and it never splits. */
+.repo-name .badge {
+  margin-left: 6px;
+  vertical-align: 1px;
 }
 
 /* Status line */
@@ -513,7 +558,7 @@ a:hover {
   white-space: normal;
 }
 
-.subject a {
+.subject-link {
   color: var(--ink);
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -521,7 +566,7 @@ a:hover {
   overflow: hidden;
 }
 
-.subject a:hover {
+.subject-link:hover {
   text-decoration: underline;
 }
 

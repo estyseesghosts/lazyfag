@@ -94,6 +94,20 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     reference: 'lazygit StartSearch "/"',
   },
   {
+    scope: 'dashboard',
+    keys: ['ArrowRight'],
+    action: 'list.expand',
+    description: 'Expand a repository with related rows, or move into them',
+    reference: 'HIG outline view disclosure triangle (no lazygit counterpart)',
+  },
+  {
+    scope: 'dashboard',
+    keys: ['ArrowLeft'],
+    action: 'list.collapse',
+    description: 'Collapse a repository, or move from a related row to its parent',
+    reference: 'HIG outline view disclosure triangle (no lazygit counterpart)',
+  },
+  {
     scope: 'window',
     keys: ['['],
     action: 'window.previousView',

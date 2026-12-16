@@ -8,15 +8,22 @@ import type { Repo } from '../../domain/repo.ts';
 import type { Appearance } from '../appearance.ts';
 import type { RepoCells } from '../cells.ts';
 import { formatSince } from '../format.ts';
-import { html, type RawHtml } from '../html.ts';
+import { html, type RawHtml, raw } from '../html.ts';
 import { renderHelp } from './help.ts';
 import { renderPage } from './shell.ts';
 
-/** One row of the dashboard, with indentation for related repositories. */
+/**
+ * One row of the dashboard. A related repository (a worktree, workspace or nested checkout) sits
+ * one level under its parent, and the parent counts them. Related rows start collapsed.
+ */
 export interface RepoRow {
   readonly repo: Repo;
   readonly ownership: Ownership;
   readonly depth: number;
+  /** The parent repository's id for a related row, or null for a parent. */
+  readonly parentId: string | null;
+  /** On a parent, how many related repositories it has, before any filter. Zero on a related row. */
+  readonly childCount: number;
   readonly cells: RepoCells;
 }
 
@@ -163,12 +170,30 @@ function remoteCell(repo: Repo): RawHtml {
   return html`<div class="remote">${shown}${extra}</div>`;
 }
 
-function repoRow(row: RepoRow): RawHtml {
+/**
+ * The control at the start of a parent's name: a disclosure triangle when it has related rows, and a
+ * same-width gap when it has none, so the names line up. The triangle is a button that keys.js and
+ * dashboard.js drive. Its state is kept in aria-expanded.
+ */
+function disclosureControl(row: RepoRow): RawHtml {
+  if (row.childCount === 0) {
+    return html`<span class="disclosure-gap" aria-hidden="true"></span>`;
+  }
+  return html`<button type="button" class="disclosure" data-disclosure="${row.repo.id}" aria-expanded="false" aria-label="Related repositories"></button>`;
+}
+
+function repoRow(row: RepoRow, hidden: boolean): RawHtml {
   const path = row.repo.worktreePath ?? row.repo.gitDir;
-  const indent = row.depth > 0 ? html`<span class="indent" aria-hidden="true">└ </span>` : '';
-  return html`<tr data-repo="${row.repo.id}">
+  const lead =
+    row.depth > 0
+      ? html`<span class="indent" aria-hidden="true">└ </span>`
+      : disclosureControl(row);
+  const count =
+    row.childCount > 0 ? html`<span class="child-count">${row.childCount} related</span>` : '';
+  const parent = row.parentId === null ? '' : html` data-parent="${row.parentId}"`;
+  return html`<tr data-repo="${row.repo.id}"${parent}${hidden ? raw(' hidden') : ''}>
     <td class="repo-cell is-primary">
-      <div class="repo-name">${indent}<a data-list-item href="${repoHref(row.repo.id)}" title="${row.repo.id}">${row.repo.id}</a> ${kindBadges(row.repo)}</div>
+      <div class="repo-name">${lead}<a data-list-item href="${repoHref(row.repo.id)}" title="${row.repo.id}">${row.repo.id}</a> ${kindBadges(row.repo)}${count}</div>
       <div class="path" title="${path}">${path}</div>
     </td>
     <td class="is-wrap">${remoteCell(row.repo)}</td>
@@ -217,6 +242,8 @@ function table(model: HomeModel): RawHtml {
   if (model.rows.length === 0) {
     return html`<p class="empty">No repositories match. <a href="/">Show all</a>.</p>`;
   }
+  // A related row is hidden only while its parent is listed; a related row whose parent a filter removed shows alone.
+  const parents = new Set(model.rows.filter((row) => row.depth === 0).map((row) => row.repo.id));
   return html`<table class="table">
     <thead>
       <tr>
@@ -228,7 +255,7 @@ function table(model: HomeModel): RawHtml {
         <th scope="col">Activity</th>
       </tr>
     </thead>
-    <tbody>${model.rows.map((row) => repoRow(row))}</tbody>
+    <tbody>${model.rows.map((row) => repoRow(row, row.parentId !== null && parents.has(row.parentId)))}</tbody>
   </table>`;
 }
 

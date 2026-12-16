@@ -1,6 +1,7 @@
 // Dashboard script. Keeps the Size, Build dirs and Activity cells current from
 // the event stream, runs the toolbar's monitor actions over POST with the page's
-// CSRF token, and keeps the scan line current. Text only: the server formats
+// CSRF token, keeps the scan line current, and opens or closes the related rows
+// under a parent. Text only: the server formats
 // every value, and this script sets textContent.
 (() => {
   if (typeof EventSource !== 'function') {
@@ -48,6 +49,51 @@
     } finally {
       button.disabled = false;
     }
+  }
+
+  // Related rows start collapsed. The parents the owner opened are kept for this session only.
+  const EXPANDED_KEY = 'lazyfag.dashboard.expanded';
+
+  function expandedParents() {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(EXPANDED_KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      // Storage may be off or hold a bad value. The rows then start collapsed.
+      return [];
+    }
+  }
+
+  function rememberExpanded(ids) {
+    try {
+      window.sessionStorage.setItem(EXPANDED_KEY, JSON.stringify([...ids]));
+    } catch {
+      // Without storage the state lasts until the next reload.
+    }
+  }
+
+  function setDisclosure(button, open) {
+    const repoId = button.getAttribute('data-disclosure');
+    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    for (const row of document.querySelectorAll(`tr[data-parent="${CSS.escape(repoId)}"]`)) {
+      row.hidden = !open;
+    }
+  }
+
+  const openParents = new Set(expandedParents());
+  for (const button of document.querySelectorAll('[data-disclosure]')) {
+    const repoId = button.getAttribute('data-disclosure');
+    setDisclosure(button, openParents.has(repoId));
+    button.addEventListener('click', () => {
+      const nowOpen = button.getAttribute('aria-expanded') !== 'true';
+      setDisclosure(button, nowOpen);
+      if (nowOpen) {
+        openParents.add(repoId);
+      } else {
+        openParents.delete(repoId);
+      }
+      rememberExpanded(openParents);
+    });
   }
 
   for (const button of document.querySelectorAll('[data-monitor]')) {

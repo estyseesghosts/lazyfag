@@ -158,7 +158,7 @@ function logEntryRow(entry: LogEntry, nowMs: number, model: RepoWindowModel): Ra
   );
   return html`<tr class="${selected ? 'is-selected' : ''}">
     <td class="graph-cell">${graphSvg(entry.graph)}</td>
-    <td class="subject is-primary"><a data-list-item href="${href}" title="${subjectText(entry.subject)}"${selected ? raw(' aria-current="true"') : ''}>${subjectHtml(entry.subject)}</a>${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
+    <td class="subject is-primary"><a class="subject-link" data-list-item href="${href}" title="${subjectText(entry.subject)}"${selected ? raw(' aria-current="true"') : ''}>${subjectHtml(entry.subject)}</a>${entry.refs.length > 0 ? html` <span class="badge">${entry.refs.join(', ')}</span>` : ''}</td>
     <td>${entry.authorName}${entry.mine ? html` <span class="muted">you</span>` : ''}</td>
     <td class="mono is-wrap">${entry.changeId ?? entry.shortId}${entry.unpushed ? html` <span class="muted">not pushed</span>` : ''}${entry.conflict ? html` <span class="muted">conflict</span>` : ''}</td>
     <td>${formatAge(entry.timeUnix, nowMs)}</td>
@@ -816,7 +816,7 @@ export function renderRepoWindow(
     <header class="frame">
       <div class="title-row">
         <h1>${model.repo.id} <span class="badge">${model.vcs}</span></h1>
-        <span class="app">&nbsp;&mdash; <a href="/">lazyfag</a></span>
+        <span class="app">&nbsp;&mdash; <a class="title-link" href="/">lazyfag</a></span>
       </div>
       ${writable && model.view === 'status' ? writeToolbar(model.repo.id) : ''}
     </header>

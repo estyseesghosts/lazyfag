@@ -20,9 +20,11 @@ Scope: Everywhere.
 
 Scope: Dashboard.
 
-| Keys | Action                 | Repository | Reference               |
-| ---- | ---------------------- | ---------- | ----------------------- |
-| `/`  | Focus the filter field | Both       | lazygit StartSearch "/" |
+| Keys         | Action                                                          | Repository | Reference                                                     |
+| ------------ | --------------------------------------------------------------- | ---------- | ------------------------------------------------------------- |
+| `/`          | Focus the filter field                                          | Both       | lazygit StartSearch "/"                                       |
+| `ArrowRight` | Expand a repository with related rows, or move into them        | Both       | HIG outline view disclosure triangle (no lazygit counterpart) |
+| `ArrowLeft`  | Collapse a repository, or move from a related row to its parent | Both       | HIG outline view disclosure triangle (no lazygit counterpart) |
 
 ## Repository window keys
 

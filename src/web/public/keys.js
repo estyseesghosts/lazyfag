@@ -13,8 +13,50 @@
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable;
   }
 
+  // Rows inside a collapsed group are hidden, so they are skipped: a hidden row cannot take focus.
   function listItems() {
-    return Array.prototype.slice.call(document.querySelectorAll('[data-list-item]'));
+    return Array.prototype.slice
+      .call(document.querySelectorAll('[data-list-item]'))
+      .filter((item) => item.closest('[hidden]') === null);
+  }
+
+  // Right and Left drive the focused row's disclosure triangle, as HIG outline views do. A collapsed
+  // parent expands. An open parent moves focus to its first related row. A related row moves to its parent.
+  function disclosureKey(step) {
+    const row = document.activeElement?.closest?.('tr[data-repo]') ?? null;
+    if (row === null) {
+      return false;
+    }
+    const repoId = row.getAttribute('data-repo');
+    const button = row.querySelector('[data-disclosure]');
+    if (button !== null) {
+      const open = button.getAttribute('aria-expanded') === 'true';
+      if (step > 0 && !open) {
+        button.click();
+        return true;
+      }
+      if (step > 0) {
+        const first = document.querySelector(
+          `tr[data-parent="${CSS.escape(repoId)}"]:not([hidden]) [data-list-item]`,
+        );
+        first?.focus();
+        return first !== null;
+      }
+      if (open) {
+        button.click();
+        return true;
+      }
+      return false;
+    }
+    const parent = row.getAttribute('data-parent');
+    if (step < 0 && parent !== null) {
+      const target = document.querySelector(
+        `tr[data-repo="${CSS.escape(parent)}"] [data-list-item]`,
+      );
+      target?.focus();
+      return target !== null;
+    }
+    return false;
   }
 
   function moveInList(step) {
@@ -413,6 +455,14 @@
       }
     } else if (key === 'p') {
       if (moveHunk(-1)) {
+        event.preventDefault();
+      }
+    } else if (key === 'ArrowRight') {
+      if (disclosureKey(1)) {
+        event.preventDefault();
+      }
+    } else if (key === 'ArrowLeft') {
+      if (disclosureKey(-1)) {
         event.preventDefault();
       }
     } else if (key === 'Space') {

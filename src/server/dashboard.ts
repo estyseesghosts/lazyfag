@@ -56,17 +56,24 @@ function countsFor(rows: readonly RepoRow[]): SourceCounts {
 export function dashboardModel(state: AppState, filter: DashboardFilter, nowMs: number): HomeModel {
   const cellsById = new Map(allRepoCells(state, nowMs).map((cells) => [cells.repoId, cells]));
   const everyRow: RepoRow[] = [];
-  const addRow = (repo: Repo, depth: number): void => {
+  const addRow = (repo: Repo, depth: number, parentId: string | null, childCount: number): void => {
     const cells = cellsById.get(repo.id);
     if (cells === undefined) {
       return;
     }
-    everyRow.push({ repo, ownership: currentOwnership(state, repo), depth, cells });
+    everyRow.push({
+      repo,
+      ownership: currentOwnership(state, repo),
+      depth,
+      parentId,
+      childCount,
+      cells,
+    });
   };
   for (const group of state.monitor.groupList()) {
-    addRow(group.root, 0);
+    addRow(group.root, 0, null, group.children.length);
     for (const child of group.children) {
-      addRow(child, 1);
+      addRow(child, 1, group.root.id, 0);
     }
   }
   const rows = everyRow.filter((row) => matches(row.repo, row.ownership, filter));
