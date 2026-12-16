@@ -10,8 +10,15 @@
  * browsers reserve are never used; see FORBIDDEN_KEYS.
  */
 
-/** Where a binding applies. "global" bindings work on every page. */
-export type KeyScope = 'global' | 'dashboard' | 'window' | 'changes' | 'refs' | 'log' | 'diff';
+/**
+ * Where a binding applies. "global" bindings work on every page. "jj" is the jj working copy's
+ * path list in the status view, where the git staging keys do not apply.
+ */
+export type KeyScope =
+  'global' | 'dashboard' | 'window' | 'changes' | 'jj' | 'refs' | 'log' | 'diff';
+
+/** The repository kind a binding acts on. A binding without one works in both. */
+export type KeyVcs = 'git' | 'jj';
 
 /** One binding. `keys` are DOM KeyboardEvent.key values; `action` is the id keys.js dispatches on. */
 export interface KeyBinding {
@@ -21,6 +28,8 @@ export interface KeyBinding {
   readonly description: string;
   /** Where the binding comes from: a lazygit or lazyjj default, or the design. */
   readonly reference: string;
+  /** Only in repositories of this kind. A binding with no kind works in git and jj repositories alike. */
+  readonly vcs?: KeyVcs;
 }
 
 /** Scope headings, in the order the help panel and the docs use them. */
@@ -31,6 +40,7 @@ export const SCOPE_TITLES: Readonly<Record<KeyScope, string>> = {
   log: 'Log',
   diff: 'Diff',
   changes: 'Changes',
+  jj: 'jj working copy',
   refs: 'Refs, branches and stashes',
 };
 
@@ -40,6 +50,7 @@ export const SCOPE_ORDER: readonly KeyScope[] = [
   'dashboard',
   'window',
   'changes',
+  'jj',
   'refs',
   'log',
   'diff',
@@ -107,6 +118,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'log',
     keys: ['v'],
     action: 'log.evolution',
+    vcs: 'jj',
     description: 'Move to the Evolution list of the selected change, to open an earlier version',
     reference: 'no lazyjj or lazygit key for evolog; jj evolog is the source',
   },
@@ -114,6 +126,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'log',
     keys: ['g'],
     action: 'log.reset',
+    vcs: 'git',
     description: 'Move to the reset buttons of the selected commit',
     reference: 'lazygit Commits ViewResetOptions "g"',
   },
@@ -142,6 +155,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'window',
     keys: ['c'],
     action: 'window.commit',
+    vcs: 'git',
     description: 'Open the commit message for the staged changes',
     reference: 'lazygit Files CommitChanges "c"',
   },
@@ -149,6 +163,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'window',
     keys: ['A'],
     action: 'window.amend',
+    vcs: 'git',
     description: 'Open the message of HEAD to amend it',
     reference: 'lazygit Files AmendLastCommit "A"',
   },
@@ -156,6 +171,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'window',
     keys: ['r'],
     action: 'window.reword',
+    vcs: 'git',
     description: 'Open the message of HEAD to reword it',
     reference: 'lazygit Commits RenameCommit "r"',
   },
@@ -177,6 +193,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'changes',
     keys: ['Space'],
     action: 'changes.toggle',
+    vcs: 'git',
     description: 'Stage or unstage the focused file or hunk',
     reference: 'lazygit Universal Select "<space>"',
   },
@@ -184,6 +201,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'changes',
     keys: ['a'],
     action: 'changes.toggleAll',
+    vcs: 'git',
     description: 'Stage all changes, or unstage them when all are staged',
     reference: 'lazygit Files ToggleStagedAll "a"',
   },
@@ -191,6 +209,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'changes',
     keys: ['d'],
     action: 'changes.discard',
+    vcs: 'git',
     description: 'Discard the focused hunk, or the file, after confirming',
     reference: 'lazygit Universal Remove "d"',
   },
@@ -198,6 +217,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'refs',
     keys: ['n'],
     action: 'refs.newBranch',
+    vcs: 'git',
     description: 'Move to the field that names a new branch at HEAD',
     reference: 'lazygit Universal New "n"',
   },
@@ -205,6 +225,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'refs',
     keys: ['Enter', 'Space'],
     action: 'refs.activate',
+    vcs: 'git',
     description: 'Switch to the focused branch, or apply the focused stash',
     reference:
       'lazygit Universal Select "<space>"; Return opens the row, as design section 4.6 says',
@@ -213,6 +234,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'refs',
     keys: ['d'],
     action: 'refs.delete',
+    vcs: 'git',
     description: 'Delete the focused branch, or drop the focused stash, after confirming',
     reference: 'lazygit Universal Remove "d"',
   },
@@ -220,6 +242,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'refs',
     keys: ['g'],
     action: 'refs.pop',
+    vcs: 'git',
     description: 'Pop the focused stash: apply it and remove it from the list',
     reference: 'lazygit Stash PopStash "g"',
   },
@@ -227,8 +250,59 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     scope: 'changes',
     keys: ['s'],
     action: 'changes.stash',
+    vcs: 'git',
     description: 'Stash the tracked changes, leaving the working tree clean',
     reference: 'lazygit Files StashAllChanges "s"',
+  },
+  {
+    scope: 'jj',
+    keys: ['d'],
+    action: 'jj.describe',
+    description: 'Open the composer to describe the working copy',
+    reference: 'lazyjj log tab describe "d"',
+    vcs: 'jj',
+  },
+  {
+    scope: 'jj',
+    keys: ['c'],
+    action: 'jj.commit',
+    description: 'Open the composer to commit the working copy and start an empty change above it',
+    reference: 'lazygit Files CommitChanges "c", as jj commit has no lazyjj key',
+    vcs: 'jj',
+  },
+  {
+    scope: 'jj',
+    keys: ['n'],
+    action: 'jj.new',
+    description:
+      'Open the composer to start an empty change above the working copy, with a message',
+    reference: 'lazyjj log tab create-new "n"',
+    vcs: 'jj',
+  },
+  {
+    scope: 'jj',
+    keys: ['s'],
+    action: 'jj.squash',
+    description: 'Squash the focused path into the parent, then undo it from the notice if needed',
+    reference: 'lazyjj log tab squash "s"',
+    vcs: 'jj',
+  },
+  {
+    scope: 'jj',
+    keys: ['S'],
+    action: 'jj.split',
+    description: 'Split the focused path out into a new change, with the message above the list',
+    reference:
+      'lazyjj uses shift+s for squash of immutable commits, so split takes S; jj split has no lazyjj key',
+    vcs: 'jj',
+  },
+  {
+    scope: 'jj',
+    keys: ['r'],
+    action: 'jj.restore',
+    description: 'Restore the focused path from the parent, after confirming',
+    reference: 'no lazyjj restore key (its r edits the revset); jj restore --from @-',
+    vcs: 'jj',
   },
 ];
 
@@ -287,9 +361,12 @@ export function isReservedChord(key: string): boolean {
   return RESERVED_ALT_CHORDS.includes(key);
 }
 
-/** Bindings that apply on one page: the global ones plus the page's own scope. */
-export function bindingsFor(scope: KeyScope): readonly KeyBinding[] {
-  return KEY_BINDINGS.filter((binding) => binding.scope === 'global' || binding.scope === scope);
+/**
+ * True when a binding is live in a repository of this kind. A binding with no kind is live everywhere.
+ * On a page with no repository, such as the dashboard, only the bindings with no kind are live.
+ */
+export function bindingApplies(binding: KeyBinding, vcs: KeyVcs | null): boolean {
+  return binding.vcs === undefined || binding.vcs === vcs;
 }
 
 /** Readable label for one key, as shown to people. */

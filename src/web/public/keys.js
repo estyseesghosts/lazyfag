@@ -96,6 +96,51 @@
     return main ? main.getAttribute('data-view') : null;
   }
 
+  // The repository kind of this page, from its main element: 'git', 'jj', or null on pages with no repository.
+  function repoVcs() {
+    var main = document.querySelector('main[data-vcs]');
+    return main ? main.getAttribute('data-vcs') : null;
+  }
+
+  // Acts on the focused path row of the jj working copy through that row's own button, so a key and a click
+  // run the same operation. Returns false when no path row has focus, and the key then does nothing here.
+  function jjPathKey(selector) {
+    var active = document.activeElement;
+    var row = active?.matches?.('[data-list-item]') ? active.closest('.file-row') : null;
+    if (!row) {
+      return false;
+    }
+    var button = row.querySelector(selector);
+    if (button && !button.hasAttribute('disabled')) {
+      button.click();
+    }
+    return true;
+  }
+
+  // Keys for the jj working copy in the status view. d, c and n open the composer in that mode. s, S and r
+  // squash, split out and restore the focused path. Each is the lazyjj or jj vocabulary the binding table cites.
+  function jjWorkingCopyKey(key) {
+    if (key === 'd') {
+      return openComposer('describe');
+    }
+    if (key === 'c') {
+      return openComposer('commit');
+    }
+    if (key === 'n') {
+      return openComposer('new');
+    }
+    if (key === 's') {
+      return jjPathKey('[data-write="jj-squash"]');
+    }
+    if (key === 'S') {
+      return jjPathKey('[data-write="jj-split"]');
+    }
+    if (key === 'r') {
+      return jjPathKey('[data-write="jj-restore"]');
+    }
+    return false;
+  }
+
   // Keys for the Refs view. n focuses the new-branch field. Enter, Space, d and g act on the focused
   // row through that row's own button, so a key and a click run the same operation.
   function refsKey(key) {
@@ -304,6 +349,11 @@
       return;
     }
 
+    if (currentView() === 'status' && repoVcs() === 'jj' && jjWorkingCopyKey(key)) {
+      event.preventDefault();
+      return;
+    }
+
     if (currentView() === 'refs' && refsKey(key)) {
       event.preventDefault();
       return;
@@ -382,11 +432,11 @@
         event.preventDefault();
       }
     } else if (key === 'A') {
-      if (openComposer('amend')) {
+      if (repoVcs() === 'git' && openComposer('amend')) {
         event.preventDefault();
       }
     } else if (key === 'r') {
-      if (openComposer('reword')) {
+      if (repoVcs() === 'git' && openComposer('reword')) {
         event.preventDefault();
       }
     } else if (key === 'z') {

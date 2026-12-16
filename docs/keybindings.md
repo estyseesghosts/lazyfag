@@ -9,73 +9,86 @@ The help panel, opened with `?`, lists the keys for the screen you are on.
 
 Scope: Everywhere.
 
-| Keys          | Action                                    | Reference                                     |
-| ------------- | ----------------------------------------- | --------------------------------------------- |
-| `?`           | Show or hide the keys for this screen     | lazygit OptionMenu "?"                        |
-| `Esc`         | Close the help panel, or clear the filter | lazygit Return "<esc>"                        |
-| `j` or `Down` | Move to the next row or item              | lazygit NextItemAlt "j" and NextItem "<down>" |
-| `k` or `Up`   | Move to the previous row or item          | lazygit PrevItemAlt "k" and PrevItem "<up>"   |
+| Keys          | Action                                    | Repository | Reference                                     |
+| ------------- | ----------------------------------------- | ---------- | --------------------------------------------- |
+| `?`           | Show or hide the keys for this screen     | Both       | lazygit OptionMenu "?"                        |
+| `Esc`         | Close the help panel, or clear the filter | Both       | lazygit Return "<esc>"                        |
+| `j` or `Down` | Move to the next row or item              | Both       | lazygit NextItemAlt "j" and NextItem "<down>" |
+| `k` or `Up`   | Move to the previous row or item          | Both       | lazygit PrevItemAlt "k" and PrevItem "<up>"   |
 
 ## Dashboard keys
 
 Scope: Dashboard.
 
-| Keys | Action                 | Reference               |
-| ---- | ---------------------- | ----------------------- |
-| `/`  | Focus the filter field | lazygit StartSearch "/" |
+| Keys | Action                 | Repository | Reference               |
+| ---- | ---------------------- | ---------- | ----------------------- |
+| `/`  | Focus the filter field | Both       | lazygit StartSearch "/" |
 
 ## Repository window keys
 
 Scope: Repository window.
 
-| Keys         | Action                                         | Reference                                                                |
-| ------------ | ---------------------------------------------- | ------------------------------------------------------------------------ |
-| `[`          | Show the previous view in the source list      | lazygit PrevTab "["                                                      |
-| `]`          | Show the next view in the source list          | lazygit NextTab "]"                                                      |
-| `c`          | Open the commit message for the staged changes | lazygit Files CommitChanges "c"                                          |
-| `A`          | Open the message of HEAD to amend it           | lazygit Files AmendLastCommit "A"                                        |
-| `r`          | Open the message of HEAD to reword it          | lazygit Commits RenameCommit "r"                                         |
-| `z`          | Undo the last operation of this repository     | lazygit Universal Undo "z"                                               |
-| `Ctrl+Enter` | Commit or save the message in the composer     | design section 4.10; lazygit Universal Confirm "<enter>" in commit panel |
+| Keys         | Action                                         | Repository | Reference                                                                |
+| ------------ | ---------------------------------------------- | ---------- | ------------------------------------------------------------------------ |
+| `[`          | Show the previous view in the source list      | Both       | lazygit PrevTab "["                                                      |
+| `]`          | Show the next view in the source list          | Both       | lazygit NextTab "]"                                                      |
+| `c`          | Open the commit message for the staged changes | Git        | lazygit Files CommitChanges "c"                                          |
+| `A`          | Open the message of HEAD to amend it           | Git        | lazygit Files AmendLastCommit "A"                                        |
+| `r`          | Open the message of HEAD to reword it          | Git        | lazygit Commits RenameCommit "r"                                         |
+| `z`          | Undo the last operation of this repository     | Both       | lazygit Universal Undo "z"                                               |
+| `Ctrl+Enter` | Commit or save the message in the composer     | Both       | design section 4.10; lazygit Universal Confirm "<enter>" in commit panel |
 
 ## Changes keys
 
 Scope: Changes.
 
-| Keys    | Action                                                    | Reference                          |
-| ------- | --------------------------------------------------------- | ---------------------------------- |
-| `Space` | Stage or unstage the focused file or hunk                 | lazygit Universal Select "<space>" |
-| `a`     | Stage all changes, or unstage them when all are staged    | lazygit Files ToggleStagedAll "a"  |
-| `d`     | Discard the focused hunk, or the file, after confirming   | lazygit Universal Remove "d"       |
-| `s`     | Stash the tracked changes, leaving the working tree clean | lazygit Files StashAllChanges "s"  |
+| Keys    | Action                                                    | Repository | Reference                          |
+| ------- | --------------------------------------------------------- | ---------- | ---------------------------------- |
+| `Space` | Stage or unstage the focused file or hunk                 | Git        | lazygit Universal Select "<space>" |
+| `a`     | Stage all changes, or unstage them when all are staged    | Git        | lazygit Files ToggleStagedAll "a"  |
+| `d`     | Discard the focused hunk, or the file, after confirming   | Git        | lazygit Universal Remove "d"       |
+| `s`     | Stash the tracked changes, leaving the working tree clean | Git        | lazygit Files StashAllChanges "s"  |
+
+## jj working copy keys
+
+Scope: jj working copy.
+
+| Keys | Action                                                                            | Repository | Reference                                                                                         |
+| ---- | --------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------- |
+| `d`  | Open the composer to describe the working copy                                    | jj         | lazyjj log tab describe "d"                                                                       |
+| `c`  | Open the composer to commit the working copy and start an empty change above it   | jj         | lazygit Files CommitChanges "c", as jj commit has no lazyjj key                                   |
+| `n`  | Open the composer to start an empty change above the working copy, with a message | jj         | lazyjj log tab create-new "n"                                                                     |
+| `s`  | Squash the focused path into the parent, then undo it from the notice if needed   | jj         | lazyjj log tab squash "s"                                                                         |
+| `S`  | Split the focused path out into a new change, with the message above the list     | jj         | lazyjj uses shift+s for squash of immutable commits, so split takes S; jj split has no lazyjj key |
+| `r`  | Restore the focused path from the parent, after confirming                        | jj         | no lazyjj restore key (its r edits the revset); jj restore --from @-                              |
 
 ## Refs, branch and stash keys
 
 Scope: Refs, branches and stashes.
 
-| Keys               | Action                                                                 | Reference                                                                            |
-| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `n`                | Move to the field that names a new branch at HEAD                      | lazygit Universal New "n"                                                            |
-| `Enter` or `Space` | Switch to the focused branch, or apply the focused stash               | lazygit Universal Select "<space>"; Return opens the row, as design section 4.6 says |
-| `d`                | Delete the focused branch, or drop the focused stash, after confirming | lazygit Universal Remove "d"                                                         |
-| `g`                | Pop the focused stash: apply it and remove it from the list            | lazygit Stash PopStash "g"                                                           |
+| Keys               | Action                                                                 | Repository | Reference                                                                            |
+| ------------------ | ---------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------ |
+| `n`                | Move to the field that names a new branch at HEAD                      | Git        | lazygit Universal New "n"                                                            |
+| `Enter` or `Space` | Switch to the focused branch, or apply the focused stash               | Git        | lazygit Universal Select "<space>"; Return opens the row, as design section 4.6 says |
+| `d`                | Delete the focused branch, or drop the focused stash, after confirming | Git        | lazygit Universal Remove "d"                                                         |
+| `g`                | Pop the focused stash: apply it and remove it from the list            | Git        | lazygit Stash PopStash "g"                                                           |
 
 ## Log keys
 
 Scope: Log.
 
-| Keys | Action                                                                        | Reference                                                    |
-| ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `,`  | Show the newer page of commits                                                | lazygit PrevPage ","                                         |
-| `v`  | Move to the Evolution list of the selected change, to open an earlier version | no lazyjj or lazygit key for evolog; jj evolog is the source |
-| `g`  | Move to the reset buttons of the selected commit                              | lazygit Commits ViewResetOptions "g"                         |
-| `.`  | Show the older page of commits                                                | lazygit NextPage "."                                         |
+| Keys | Action                                                                        | Repository | Reference                                                    |
+| ---- | ----------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------ |
+| `,`  | Show the newer page of commits                                                | Both       | lazygit PrevPage ","                                         |
+| `v`  | Move to the Evolution list of the selected change, to open an earlier version | jj         | no lazyjj or lazygit key for evolog; jj evolog is the source |
+| `g`  | Move to the reset buttons of the selected commit                              | Git        | lazygit Commits ViewResetOptions "g"                         |
+| `.`  | Show the older page of commits                                                | Both       | lazygit NextPage "."                                         |
 
 ## Diff keys
 
 Scope: Diff.
 
-| Keys | Action                    | Reference                                         |
-| ---- | ------------------------- | ------------------------------------------------- |
-| `n`  | Move to the next hunk     | design section 6; lazygit NextMatch "n" is search |
-| `p`  | Move to the previous hunk | design section 6; no lazygit default              |
+| Keys | Action                    | Repository | Reference                                         |
+| ---- | ------------------------- | ---------- | ------------------------------------------------- |
+| `n`  | Move to the next hunk     | Both       | design section 6; lazygit NextMatch "n" is search |
+| `p`  | Move to the previous hunk | Both       | design section 6; no lazygit default              |

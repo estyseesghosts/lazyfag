@@ -265,6 +265,6 @@ export function renderHome(model: HomeModel, csrfToken: string, appearance: Appe
     </div>
     ${statusLine(model)}
   </main>
-  ${renderHelp(['dashboard'])}`,
+  ${renderHelp(['dashboard'], null)}`,
   );
 }

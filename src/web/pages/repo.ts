@@ -829,7 +829,7 @@ export function renderRepoWindow(
       <span class="seg-right">${model.writeRefusal ?? 'Writes go through lazyfag'}</span>
     </footer>
   </main>
-  ${renderHelp(helpScopes(model))}`,
+  ${renderHelp(helpScopes(model), model.vcs)}`,
   );
 }
 
@@ -850,6 +850,8 @@ function helpScopes(model: RepoWindowModel): KeyScope[] {
     scopes.push('refs');
   } else if (model.view === 'status' && model.staging !== null) {
     scopes.push('changes');
+  } else if (model.view === 'status' && model.vcs === 'jj') {
+    scopes.push('jj');
   }
   return scopes;
 }

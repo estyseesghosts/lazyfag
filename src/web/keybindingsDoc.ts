@@ -16,8 +16,17 @@ const HEADINGS: Readonly<Record<KeyScope, string>> = {
   log: 'Log keys',
   diff: 'Diff keys',
   changes: 'Changes keys',
+  jj: 'jj working copy keys',
   refs: 'Refs, branch and stash keys',
 };
+
+/** Which repository kind a binding is live in. */
+function repositoryCell(binding: KeyBinding): string {
+  if (binding.vcs === undefined) {
+    return 'Both';
+  }
+  return binding.vcs === 'git' ? 'Git' : 'jj';
+}
 
 function keysCell(binding: KeyBinding): string {
   return binding.keys.map((key) => `\`${keyLabel(key)}\``).join(' or ');
@@ -25,10 +34,11 @@ function keysCell(binding: KeyBinding): string {
 
 /** A Markdown table with every column padded to its widest cell, as the formatter writes it. */
 function table(bindings: readonly KeyBinding[]): string {
-  const header = ['Keys', 'Action', 'Reference'];
+  const header = ['Keys', 'Action', 'Repository', 'Reference'];
   const body = bindings.map((binding) => [
     keysCell(binding),
     binding.description,
+    repositoryCell(binding),
     binding.reference,
   ]);
   const widths = header.map((title, column) =>
