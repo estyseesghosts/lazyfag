@@ -158,7 +158,7 @@ Why. Hunk-level staging is in the operation matrix for git only. The HIG source 
 
 ### 4.4 Log and graph
 
-Layout. The source list, a wide table, and a 280px inspector on the right. The table has five columns: a graph column of 64px, the subject, the author, the commit, and the age. The author cell shows the real name, and the owner's own commits carry a quiet "you" after it (owner decision, 2026-12-15). The commit cell shows the short id, or the change id in jj, with any state, such as "not pushed", after it in dim text. Age is relative, as it is in the other lists. Rows are 26px (spec 7.2).
+Layout. The source list, a wide table, and a 280px inspector on the right. The table has five columns: a graph column of 64px, the subject, the author, the commit, and the age. The author cell shows the real name, and the owner's own commits carry a quiet "you" after it (owner decision, 2026-12-15). The commit cell shows the short id, or the change id in jj, with any state after it in muted text: "not pushed" for a commit that has not been pushed, and "conflict" for a conflicted commit. The conflict marker is folded into this column, as the owner asked on 2026-12-15. Age is relative, as it is in the other lists. A single-line row is 26px (spec 7.2). A row whose subject wraps grows to fit, up to two lines. A subject longer than that ends in an ellipsis, and its full text is in the title attribute.
 
 Hierarchy. The graph is drawn in muted ink, and the selected row's graph turns black on the focused selection gradient. Commits that have not been pushed are marked in the commit column with a dim "not pushed" label, not with colour. The inspector shows the selected commit's body and its actions. Cherry-pick and Revert are secondary, because they change the branch. Reset soft, Reset mixed and Reset hard each take the sheet in 4.8. Only hard is destructive.
 
@@ -190,17 +190,19 @@ Layout. The same window with Operations under the Repository heading of the sour
 
 Keyboard. Up and Down move. The restore action sits in the toolbar as a secondary button and opens the sheet in 4.8, because restoring an operation rewrites the working copy. Restoring is the same class of operation as jj op restore and gets the same confirmation.
 
-Why. The op log is jj's undo surface. HIG p.241 covers confirmation for changes that cannot be reversed. A restore can be reversed by restoring again, so the sheet is a plain confirmation, not the destructive style. This distinction is my judgement (section 6).
+Why. The op log is jj's undo surface. HIG p.241 covers confirmation for changes that cannot be reversed. Op restore is one of the operations the owner listed as asking first (section 4.8), so it opens a confirmation sheet in the red destructive style. It is red because restoring an operation can discard every operation after it.
 
 ### 4.8 Write confirmations (sheets)
 
-Rule. Only destructive or history-rewriting writes get a confirmation sheet. These are reset (all three modes), discard of files or hunks, branch and bookmark delete, abandon, rebase, stash drop, op restore, workspace forget, and similar operations that remove or rewrite existing work. Everyday writes run immediately and show a notice with an Undo link. These are stage and unstage, commit, describe, new, stash push, and bookmark create and set (owner decision, 2026-12-15). A sheet is attached below the frame band and centred, as HIG p.236 and 237 describe, because lazyfag has one window per repository.
+Rule. Only destructive or history-rewriting writes get a confirmation sheet. These are reset (all three modes), discard of files or hunks, branch and bookmark delete, abandon, rebase, stash drop, op restore, workspace forget, jj restore-paths, and similar operations that remove or rewrite existing work. Everyday writes run immediately and show a notice with an Undo link. These are stage and unstage, commit, describe, new, stash push, and bookmark create and set (owner decision, 2026-12-15).
+
+The owner made two explicit jj exceptions, also on 2026-12-15. First, squash, split and duplicate run at once and show a notice with an Undo link, even though squash and split rewrite history. They are everyday jj writes, not sheets. Second, restore-paths is destructive, because it discards the working-copy edits in the paths named, so it gets a red sheet in the destructive style. Push is outward-facing and keeps its dry-run sheet, as section 4.9 says. Op restore is a red sheet as well (section 4.7). A sheet is attached below the frame band and centred, as HIG p.236 and 237 describe, because lazyfag has one window per repository.
 
 Structure of a sheet. A bold message, written as a complete sentence (HIG p.238, "often presented as a question"), then informative text that states the consequence and any way out (HIG p.238). Below that, two labelled blocks. "Command to run" shows the exact command, and "Affected" lists the revisions or refs it touches. Then the buttons. Cancel is tertiary on the left. The action button on the right names the action (HIG p.241, spec 12.2), for example "Delete branch", never "OK".
 
 Destructive sheets. The sheet outline takes the Failed colour with the destructive glow on Dark (spec 12.2), and the action button takes the Destructive confirmation style: Failed fill, black 700 label (spec 8.1). Cancel is the default button. Return cancels. This follows HIG A11Y-25, which says a dangerous action should not be the default.
 
-Non-destructive writes. Everyday writes take no sheet. They run at once and report through the notice with its Undo link. A commit, a describe or a stage is one of these. Where a write is outward-facing, such as a push, section 4.9 governs it, and it is not covered by this rule.
+Non-destructive writes. Everyday writes take no sheet. They run at once and report through the notice with its Undo link. A commit, a describe, a stage, or a jj squash, split or duplicate is one of these. Where a write is outward-facing, such as a push, section 4.9 governs it, and it is not covered by this rule.
 
 Keyboard. Focus moves into the sheet when it opens (A11Y-12) and returns to the invoking control on close (HIG sheet spec). Return activates the default button, which is Cancel on a destructive sheet and the primary otherwise (A11Y-23). Esc cancels (A11Y-24). Tab cycles the buttons and the command block. The command block is selectable text (A11Y-30), so a user can copy the command.
 
@@ -252,7 +254,7 @@ The list below is everything I had to decide that neither source covers. Each on
 4. Ownership verdict colours. Verdicts are text. Only `unknown` gets a Paused light. Using a signal for "mine" or "not mine" would invent meaning, so I did not.
 5. Mapping of "unknown" to Paused. Spec 3.3 defines Paused as "needs attention," which I read as a decision the user must make. That reading is mine.
 6. Remote-write confirmations. Fetch and pull are not destructive and use no sheet. A non-forced push uses a sheet because it is remote and visible. The spec says nothing about remote-write sheets.
-7. Jj restore operations use the plain confirmation, not the destructive style, because restoring can be undone (section 4.7). This distinction is my judgement.
+7. Jj op restore and jj restore-paths use the red destructive sheet (sections 4.7 and 4.8). The owner decided this on 2026-12-15, replacing the plain-confirmation reading I first drew.
 8. Diff colouring: no row fills, glyph colour only. Geist defines no diff tokens. This is my interpretation of rule 3.
 9. Syntax highlighting: no hue, weight and ink-muted only. Spec 14.3 allows syntax colours but defines none, so this is a proposal.
 10. Text selection colour: structure-coloured selection with ink. Geist defines none.
@@ -313,7 +315,7 @@ dashboard, because app settings live in a Preferences window (HIG).
 
 ### Log table columns (owner decision, 2026-12-15)
 
-The log table has the five columns in section 4.4, not the six it had. The owner asked for real author names with a "you" marker on the owner's own commits, matched by email as ownership is, in place of the "you" and "other" labels. The other flags fold into the commit column, and the age stays relative. The table has no conflict marker yet, because the log row does not carry a conflict state.
+The log table has the five columns in section 4.4, not the six it had. The owner asked for real author names with a "you" marker on the owner's own commits, matched by email as ownership is, in place of the "you" and "other" labels. The other flags fold into the commit column, and the age stays relative. The conflict marker now exists: a conflicted commit shows a muted "conflict" label in the commit column, next to its id (section 4.4). Long subjects wrap to two lines, and the row grows to fit. Single-line rows stay 26px.
 
 ### jj Evolution list
 
@@ -367,3 +369,14 @@ reason through yet.
 ### Confirmation sheets only for destructive writes (owner decision, 2026-12-15)
 
 The owner decided that a sheet is shown only for a destructive or history-rewriting write. Section 4.8 states the rule. Reset in all three modes, discard, branch and bookmark delete, abandon, rebase, stash drop, op restore and workspace forget get a sheet. Stage, unstage, commit, describe, new, stash push and bookmark create or set run at once and show a notice with Undo. This replaces the earlier reading that every write is a sheet. The jj placements in the log inspector and the Refs and worktrees views follow this rule.
+
+### jj exceptions, op restore and the log conflict marker (owner decisions, 2026-12-15)
+
+The owner settled four points that section 4 now states. Each is recorded here as well.
+
+1. Squash, split and duplicate run at once and show a notice with Undo. This is the explicit jj exception to the sheet rule in section 4.8, even though squash and split rewrite history.
+2. Restore-paths gets a red destructive sheet, because it discards the working-copy edits in the paths named.
+3. Push keeps its dry-run sheet (section 4.9).
+4. Op restore gets a red destructive sheet, not the plain confirmation first drawn in section 4.7. It can discard every operation after the one restored.
+5. The log's conflict marker exists. It is a muted "conflict" label in the commit column, as described under "Log table columns" above.
+6. Wrapping in the log and the dashboard: a single-line row stays 26px. A row whose primary text wraps grows to fit, up to two lines, and then ends in an ellipsis with the full text in its title. Section 4.4 has the rule for the log.
