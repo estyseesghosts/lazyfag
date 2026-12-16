@@ -66,6 +66,37 @@ export async function git(repo: string, args: readonly string[]): Promise<string
   return stdout;
 }
 
+/**
+ * Runs jj in a repository and returns its stdout. Used to read the jj state on disk, so a flow checks what jj
+ * holds and not what the page shows. jj runs with its own pager and editor switched off.
+ */
+export async function jj(repo: string, args: readonly string[]): Promise<string> {
+  const proc = Bun.spawn({
+    cmd: ['jj', '--no-pager', '--color=never', ...args],
+    cwd: repo,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: { ...process.env, JJ_EDITOR: 'false', JJ_PAGER: 'cat' },
+  });
+  const [code, stdout, stderr] = await Promise.all([
+    proc.exited,
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+  ]);
+  if (code !== 0) {
+    throw new Error(`jj ${args.join(' ')} failed: ${stderr}`);
+  }
+  return stdout;
+}
+
+/**
+ * Records the repository's edits in jj, as the user's next jj command would. The window reads without
+ * snapshotting, so an edit made outside jj shows only after a jj command has recorded it.
+ */
+export async function snapshot(repo: string): Promise<void> {
+  await jj(repo, ['status']);
+}
+
 /** Waits until the window shows a notice whose title contains this text. */
 export async function waitForNotice(page: Page, text: string): Promise<void> {
   await page.waitForFunction(
