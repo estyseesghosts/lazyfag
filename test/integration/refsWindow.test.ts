@@ -61,6 +61,16 @@ describe('the Stashes source section', () => {
     await rm(cacheDir, { recursive: true, force: true });
   });
 
+  test('the Refs view offers the branch form, and switch and delete on each local branch', async () => {
+    const markup = await (await handleRequest(get('/repos/write-repo/refs'), state)).text();
+    expect(markup).toContain('data-view="refs"');
+    expect(markup).toContain('id="branch-form"');
+    expect(markup).toContain('id="branch-name"');
+    expect(markup).toContain('data-ref-row');
+    expect(markup).toContain('data-write="branch-switch" data-name="main" disabled');
+    expect(markup).toContain('data-write="branch-delete" data-name="main" disabled');
+  });
+
   test('lists "None" when the repository has no stash, and each entry once one exists', async () => {
     const empty = await (await handleRequest(get('/repos/write-repo/status'), state)).text();
     expect(empty).toContain('>Stashes</p>');
@@ -90,6 +100,14 @@ describe('the Stashes section of a jj repository', () => {
     state.monitor.dispose();
     await rm(root, { recursive: true, force: true });
     await rm(cacheDir, { recursive: true, force: true });
+  });
+
+  test('a jj window has no branch form and no branch actions', async () => {
+    const response = await handleRequest(get('/repos/beta-jj/refs'), state);
+    expect(response.status).toBe(200);
+    const markup = await response.text();
+    expect(markup).not.toContain('id="branch-form"');
+    expect(markup).not.toContain('data-write=');
   });
 
   test('a jj window is served and has no Stashes section', async () => {

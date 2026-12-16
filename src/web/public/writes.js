@@ -92,6 +92,12 @@
         return 'Amended the last commit.';
       case 'reword':
         return 'Reworded the last commit.';
+      case 'branch-create':
+        return `Created branch ${descriptor.name}.`;
+      case 'branch-switch':
+        return `Switched to ${descriptor.name}.`;
+      case 'branch-delete':
+        return `Deleted branch ${descriptor.name}.`;
       default:
         return 'Done.';
     }
@@ -241,7 +247,11 @@
     const kind = control.getAttribute('data-write');
     const path = control.getAttribute('data-path');
     const hunkId = control.getAttribute('data-hunk-id');
+    const name = control.getAttribute('data-name');
     switch (kind) {
+      case 'branch-switch':
+      case 'branch-delete':
+        return { kind, name };
       case 'stage-paths':
       case 'unstage-paths':
       case 'discard-paths':
@@ -324,6 +334,26 @@
     });
   }
 
+  // Creates a branch at HEAD from the name in the Refs view's field, then shows the Refs view with a notice.
+  function bindBranchForm(form) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const repoId = form.getAttribute('data-repo');
+      const name = form.elements.name.value.trim();
+      if (name === '') {
+        showNotice('Write a branch name first.', { failed: true });
+        return;
+      }
+      try {
+        await operation(repoId, { kind: 'branch-create', name });
+        keepNotice({ text: titleOf({ kind: 'branch-create', name }), undoable: true });
+        window.location.assign(`/repos/${encodeURIComponent(repoId)}/refs`);
+      } catch (error) {
+        showNotice(error.message || 'The write failed.', { failed: true });
+      }
+    });
+  }
+
   function start() {
     const stored = sessionStorage.getItem(NOTICE_KEY);
     if (stored !== null) {
@@ -334,6 +364,10 @@
     const form = document.getElementById('composer');
     if (form instanceof HTMLFormElement) {
       bindComposer(form);
+    }
+    const branchForm = document.getElementById('branch-form');
+    if (branchForm instanceof HTMLFormElement) {
+      bindBranchForm(branchForm);
     }
   }
 

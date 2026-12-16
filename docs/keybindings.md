@@ -48,6 +48,16 @@ Scope: Changes.
 | `a`     | Stage all changes, or unstage them when all are staged  | lazygit Files ToggleStagedAll "a"  |
 | `d`     | Discard the focused hunk, or the file, after confirming | lazygit Universal Remove "d"       |
 
+## Refs and branch keys
+
+Scope: Refs and branches.
+
+| Keys               | Action                                            | Reference                                                                            |
+| ------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `n`                | Move to the field that names a new branch at HEAD | lazygit Universal New "n"                                                            |
+| `Enter` or `Space` | Switch to the focused branch                      | lazygit Universal Select "<space>"; Return opens the row, as design section 4.6 says |
+| `d`                | Delete the focused branch, after confirming       | lazygit Universal Remove "d"                                                         |
+
 ## Log keys
 
 Scope: Log.

@@ -11,7 +11,7 @@
  */
 
 /** Where a binding applies. "global" bindings work on every page. */
-export type KeyScope = 'global' | 'dashboard' | 'window' | 'changes' | 'log' | 'diff';
+export type KeyScope = 'global' | 'dashboard' | 'window' | 'changes' | 'refs' | 'log' | 'diff';
 
 /** One binding. `keys` are DOM KeyboardEvent.key values; `action` is the id keys.js dispatches on. */
 export interface KeyBinding {
@@ -31,6 +31,7 @@ export const SCOPE_TITLES: Readonly<Record<KeyScope, string>> = {
   log: 'Log',
   diff: 'Diff',
   changes: 'Changes',
+  refs: 'Refs and branches',
 };
 
 /** Scopes in display order. */
@@ -39,6 +40,7 @@ export const SCOPE_ORDER: readonly KeyScope[] = [
   'dashboard',
   'window',
   'changes',
+  'refs',
   'log',
   'diff',
 ];
@@ -185,6 +187,28 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     description: 'Discard the focused hunk, or the file, after confirming',
     reference: 'lazygit Universal Remove "d"',
   },
+  {
+    scope: 'refs',
+    keys: ['n'],
+    action: 'refs.newBranch',
+    description: 'Move to the field that names a new branch at HEAD',
+    reference: 'lazygit Universal New "n"',
+  },
+  {
+    scope: 'refs',
+    keys: ['Enter', 'Space'],
+    action: 'refs.checkout',
+    description: 'Switch to the focused branch',
+    reference:
+      'lazygit Universal Select "<space>"; Return opens the row, as design section 4.6 says',
+  },
+  {
+    scope: 'refs',
+    keys: ['d'],
+    action: 'refs.delete',
+    description: 'Delete the focused branch, after confirming',
+    reference: 'lazygit Universal Remove "d"',
+  },
 ];
 
 /**
@@ -262,8 +286,9 @@ export function keyLabel(key: string): string {
 }
 
 /**
- * The one scope where plain Space may be bound: toggling a file or hunk row
- * in the staging view. keys.js acts on Space only while a list row has focus,
- * and leaves it to the browser (scrolling) everywhere else.
+ * The scopes where plain Space may be bound: toggling a file or hunk row in
+ * the staging view, and acting on a branch row in the Refs view. keys.js acts
+ * on Space only while a list row has focus, and leaves it to the browser
+ * (scrolling) everywhere else.
  */
-export const SPACE_EXCEPTION_SCOPE: KeyScope = 'changes';
+export const SPACE_EXCEPTION_SCOPES: readonly KeyScope[] = ['changes', 'refs'];

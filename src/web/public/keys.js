@@ -91,6 +91,42 @@
     return true;
   }
 
+  function currentView() {
+    var main = document.querySelector('main[data-view]');
+    return main ? main.getAttribute('data-view') : null;
+  }
+
+  // Keys for the Refs view. n focuses the new-branch field. Enter, Space and d act on the focused
+  // branch row through that row's own button, so a key and a click run the same operation.
+  function refsKey(key) {
+    if (key === 'n') {
+      const field = document.getElementById('branch-name');
+      if (!field) {
+        return false;
+      }
+      field.focus();
+      return true;
+    }
+    const row = document.activeElement?.closest?.('[data-ref-row]') ?? null;
+    if (!row) {
+      return false;
+    }
+    let selector = null;
+    if (key === 'Enter' || key === 'Space') {
+      selector = '[data-write="branch-switch"]';
+    } else if (key === 'd') {
+      selector = '[data-write="branch-delete"]';
+    }
+    if (selector === null) {
+      return false;
+    }
+    const button = row.querySelector(selector);
+    if (button && !button.hasAttribute('disabled')) {
+      button.click();
+    }
+    return true;
+  }
+
   function moveHunk(step) {
     var hunks = Array.prototype.slice.call(document.querySelectorAll('[data-hunk]'));
     if (hunks.length === 0) {
@@ -241,6 +277,11 @@
       return;
     }
     if (typing) {
+      return;
+    }
+
+    if (currentView() === 'refs' && refsKey(key)) {
+      event.preventDefault();
       return;
     }
 

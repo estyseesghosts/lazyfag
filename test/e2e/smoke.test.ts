@@ -20,17 +20,6 @@ import { type StartedServer, startServer } from '../../src/server/server.ts';
 import { buildFixtures } from '../fixtures/build.ts';
 import { buildEvolvingRepo, EVOLVING_REPO } from '../fixtures/evolution.ts';
 
-declare global {
-  interface Window {
-    /** The write client served from /assets/writes.js. */
-    lazyfagWrites?: {
-      undo(repoId: string): Promise<unknown>;
-      undoLast(repoId: string): Promise<unknown>;
-      perform(repoId: string, descriptor: Record<string, unknown>): Promise<unknown>;
-    };
-  }
-}
-
 const SHORT_TIMEOUT = 30_000;
 
 /** Pages every appearance must render with the design tokens applied. */

@@ -8,63 +8,16 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright';
 import type { AppConfig } from '../../src/config.ts';
 import { type StartedServer, startServer } from '../../src/server/server.ts';
 import { buildWriteFixture, longFileLines } from '../fixtures/writes.ts';
+import { freePort, git, waitForNotice } from './support.ts';
 
 const TEST_TIMEOUT = 60_000;
 const REPO_ID = 'write-repo';
-
-/** A free localhost port. The server's host check needs the port before it binds. */
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.unref();
-    probe.on('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address();
-      const port = typeof address === 'object' && address !== null ? address.port : 0;
-      probe.close(() => {
-        resolve(port);
-      });
-    });
-  });
-}
-
-/** Runs git in a repository and returns its stdout. Used to read the state on disk. */
-async function git(repo: string, args: readonly string[]): Promise<string> {
-  const proc = Bun.spawn({
-    cmd: ['git', ...args],
-    cwd: repo,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: { ...process.env, GIT_PAGER: 'cat', PAGER: 'cat' },
-  });
-  const [code, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  if (code !== 0) {
-    throw new Error(`git ${args.join(' ')} failed: ${stderr}`);
-  }
-  return stdout;
-}
-
-/** Waits until the window shows a notice whose title contains this text. */
-async function waitForNotice(page: Page, text: string): Promise<void> {
-  await page.waitForFunction(
-    (needle) =>
-      [...document.querySelectorAll('#notices .notice-title')].some((node) =>
-        node.textContent.includes(needle),
-      ),
-    text,
-  );
-}
 
 /** Edits the long file in two places so it has two separate hunks. */
 async function editTwoHunks(repo: string): Promise<void> {

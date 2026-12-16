@@ -21,6 +21,7 @@ import type {
 import type { Appearance } from '../appearance.ts';
 import { formatAge, formatSince } from '../format.ts';
 import { html, type RawHtml, raw } from '../html.ts';
+import type { KeyScope } from '../keybindings.ts';
 import { renderHelp } from './help.ts';
 import { renderPage } from './shell.ts';
 
@@ -309,31 +310,6 @@ function diffView(model: RepoWindowModel): RawHtml {
   `;
 }
 
-function refRow(ref: RefEntry): RawHtml {
-  const track =
-    ref.ahead === null || ref.behind === null ? '' : `ahead ${ref.ahead}, behind ${ref.behind}`;
-  return html`<tr class="${ref.current ? 'is-current' : ''}">
-    <td>${ref.kind}</td>
-    <td class="mono">${ref.name}${ref.current ? ' (current)' : ''}</td>
-    <td class="mono">${ref.target}</td>
-    <td>${track}</td>
-  </tr>`;
-}
-
-function refsView(load: ViewLoad<RefEntry[]>): RawHtml {
-  const data = load.data;
-  if (data === null) {
-    return html`${errorBlock(load)}`;
-  }
-  if (data.length === 0) {
-    return html`<p class="empty">No branches, bookmarks or tags.</p>`;
-  }
-  return html`<table class="table">
-    <thead><tr><th scope="col">Kind</th><th scope="col">Name</th><th scope="col">Target</th><th scope="col">Upstream</th></tr></thead>
-    <tbody>${data.map((ref) => refRow(ref))}</tbody>
-  </table>`;
-}
-
 function operationRow(entry: OperationEntry, nowMs: number): RawHtml {
   return html`<tr class="${entry.current ? 'is-current' : ''}">
     <td class="mono">${entry.id}</td>
@@ -578,6 +554,57 @@ function remoteItems(model: RepoWindowModel): RawHtml {
   )}`;
 }
 
+/** The branch actions of one Refs row. The checked-out branch offers neither: git would refuse both. */
+function branchActions(ref: RefEntry): RawHtml {
+  const disabled = ref.current ? raw(' disabled') : '';
+  return html`<td class="row-actions">
+    <button type="button" class="btn btn-small" data-write="branch-switch" data-name="${ref.name}"${disabled}>Switch</button>
+    <button type="button" class="btn btn-tertiary btn-small" data-write="branch-delete" data-name="${ref.name}"${disabled}>Delete</button>
+  </td>`;
+}
+
+/** One Refs row. A local branch in a writable repository gets its actions and takes keyboard focus. */
+function refRow(ref: RefEntry, writable: boolean): RawHtml {
+  const track =
+    ref.ahead === null || ref.behind === null ? '' : `ahead ${ref.ahead}, behind ${ref.behind}`;
+  const cells = html`<td>${ref.kind}</td>
+    <td class="mono">${ref.name}${ref.current ? ' (current)' : ''}</td>
+    <td class="mono">${ref.target}</td>
+    <td>${track}</td>${writable ? (ref.kind === 'branch' ? branchActions(ref) : html`<td></td>`) : ''}`;
+  if (writable && ref.kind === 'branch') {
+    return html`<tr class="${ref.current ? 'is-current' : ''}" data-ref-row data-list-item tabindex="-1">${cells}</tr>`;
+  }
+  return html`<tr class="${ref.current ? 'is-current' : ''}">${cells}</tr>`;
+}
+
+/** The form that names a new branch at HEAD. Enter in the field creates it. */
+function branchForm(repoId: string): RawHtml {
+  return html`<form class="pad-lg branch-form" id="branch-form" data-repo="${repoId}">
+    <label class="field-label" for="branch-name">New branch at HEAD</label>
+    <div class="row-inline">
+      <input id="branch-name" class="field grow-field" name="name" autocomplete="off" spellcheck="false" required>
+      <button type="submit" class="btn">Create branch</button>
+    </div>
+  </form>`;
+}
+
+function refsView(model: RepoWindowModel): RawHtml {
+  const load = model.refs;
+  const data = load.data;
+  if (data === null) {
+    return html`${errorBlock(load)}`;
+  }
+  const writable = model.writeRefusal === null && model.vcs === 'git';
+  const form = writable ? branchForm(model.repo.id) : '';
+  if (data.length === 0) {
+    return html`${form}<p class="empty">No branches, bookmarks or tags.</p>`;
+  }
+  return html`${form}<table class="table">
+    <thead><tr><th scope="col">Kind</th><th scope="col">Name</th><th scope="col">Target</th><th scope="col">Upstream</th>${writable ? html`<th scope="col">Actions</th>` : ''}</tr></thead>
+    <tbody>${data.map((ref) => refRow(ref, writable))}</tbody>
+  </table>`;
+}
+
 /** The commit view: the composer for a writable git repository, or the reason there is none. */
 function commitView(model: RepoWindowModel): RawHtml {
   if (model.composer === null) {
@@ -599,7 +626,7 @@ function content(model: RepoWindowModel, nowMs: number): RawHtml {
     case 'diff':
       return diffView(model);
     case 'refs':
-      return refsView(model.refs);
+      return refsView(model);
     case 'worktrees':
       return worktreesView(model);
     case 'operations':
@@ -634,7 +661,7 @@ export function renderRepoWindow(
       scripts: ['keys', 'writes'],
       appearance,
     },
-    html`<main class="win is-key">
+    html`<main class="win is-key" data-view="${model.view}">
     <header class="frame">
       <div class="title-row">
         <h1>${model.repo.id} <span class="badge">${model.vcs}</span></h1>
@@ -675,12 +702,16 @@ function sourceLink(model: RepoWindowModel, view: RepoView): RawHtml {
 }
 
 /** Help panel scopes for a window: the view's own keys, on top of the window's keys. */
-function helpScopes(model: RepoWindowModel): ('window' | 'log' | 'diff')[] {
+function helpScopes(model: RepoWindowModel): KeyScope[] {
+  const scopes: KeyScope[] = ['window'];
   if (model.view === 'log') {
-    return ['window', 'log'];
+    scopes.push('log');
+  } else if (model.view === 'diff') {
+    scopes.push('diff');
+  } else if (model.view === 'refs') {
+    scopes.push('refs');
+  } else if (model.view === 'status' && model.staging !== null) {
+    scopes.push('changes');
   }
-  if (model.view === 'diff') {
-    return ['window', 'diff'];
-  }
-  return ['window'];
+  return scopes;
 }

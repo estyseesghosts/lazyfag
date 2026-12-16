@@ -7,7 +7,7 @@ import {
   isReservedChord,
   KEY_BINDINGS,
   type KeyBinding,
-  SPACE_EXCEPTION_SCOPE,
+  SPACE_EXCEPTION_SCOPES,
 } from '../../src/web/keybindings.ts';
 import { renderKeybindingsMarkdown } from '../../src/web/keybindingsDoc.ts';
 
@@ -31,7 +31,7 @@ describe('keybinding table', () => {
     for (const binding of KEY_BINDINGS) {
       for (const key of binding.keys) {
         if (key === 'Space') {
-          expect(binding.scope).toBe(SPACE_EXCEPTION_SCOPE);
+          expect(SPACE_EXCEPTION_SCOPES).toContain(binding.scope);
           continue;
         }
         expect(FORBIDDEN_KEYS).not.toContain(key);
