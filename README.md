@@ -79,3 +79,7 @@ bun run e2e
 
 They open the dashboard, a repository window and the help panel headless, in
 both colour schemes. The browser is never shown.
+
+## License
+
+lazyfag is licensed under the GNU Affero General Public License v3.0 only (see `LICENSE.md`). The vendored Geist fonts under `src/web/public/fonts` stay under the SIL Open Font License 1.1 (see `src/web/public/fonts/OFL.txt`).
