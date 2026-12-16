@@ -11,7 +11,7 @@
  */
 
 /** Where a binding applies. "global" bindings work on every page. */
-export type KeyScope = 'global' | 'dashboard' | 'window' | 'log' | 'diff';
+export type KeyScope = 'global' | 'dashboard' | 'window' | 'changes' | 'log' | 'diff';
 
 /** One binding. `keys` are DOM KeyboardEvent.key values; `action` is the id keys.js dispatches on. */
 export interface KeyBinding {
@@ -30,10 +30,18 @@ export const SCOPE_TITLES: Readonly<Record<KeyScope, string>> = {
   window: 'Repository window',
   log: 'Log',
   diff: 'Diff',
+  changes: 'Changes',
 };
 
 /** Scopes in display order. */
-export const SCOPE_ORDER: readonly KeyScope[] = ['global', 'dashboard', 'window', 'log', 'diff'];
+export const SCOPE_ORDER: readonly KeyScope[] = [
+  'global',
+  'dashboard',
+  'window',
+  'changes',
+  'log',
+  'diff',
+];
 
 /** The table. Keep it sorted by scope, then by the order a reader scans it. */
 export const KEY_BINDINGS: readonly KeyBinding[] = [
@@ -114,16 +122,65 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
     description: 'Move to the previous hunk',
     reference: 'design section 6; no lazygit default',
   },
+  {
+    scope: 'window',
+    keys: ['c'],
+    action: 'window.commit',
+    description: 'Open the commit message for the staged changes',
+    reference: 'lazygit Files CommitChanges "c"',
+  },
+  {
+    scope: 'window',
+    keys: ['A'],
+    action: 'window.amend',
+    description: 'Open the message of HEAD to amend it',
+    reference: 'lazygit Files AmendLastCommit "A"',
+  },
+  {
+    scope: 'window',
+    keys: ['r'],
+    action: 'window.reword',
+    description: 'Open the message of HEAD to reword it',
+    reference: 'lazygit Commits RenameCommit "r"',
+  },
+  {
+    scope: 'window',
+    keys: ['z'],
+    action: 'writes.undo',
+    description: 'Undo the last operation of this repository',
+    reference: 'lazygit Universal Undo "z"',
+  },
+  {
+    scope: 'changes',
+    keys: ['Space'],
+    action: 'changes.toggle',
+    description: 'Stage or unstage the focused file or hunk',
+    reference: 'lazygit Universal Select "<space>"',
+  },
+  {
+    scope: 'changes',
+    keys: ['a'],
+    action: 'changes.toggleAll',
+    description: 'Stage all changes, or unstage them when all are staged',
+    reference: 'lazygit Files ToggleStagedAll "a"',
+  },
+  {
+    scope: 'changes',
+    keys: ['d'],
+    action: 'changes.discard',
+    description: 'Discard the focused hunk, or the file, after confirming',
+    reference: 'lazygit Universal Remove "d"',
+  },
 ];
 
 /**
  * Keys no binding may use, because the browser or the host system reserves
- * them: Ctrl or Cmd with T, W, L, R, F, P, D, N, K, S, U, Tab and Space; F5, F6,
- * F11, F12; Alt with Left or Right; Backspace; and plain Space, which scrolls.
- * Modifier combinations are rejected by the sync test, and the bare keys below
- * are the ones that would collide without a modifier.
+ * them: Ctrl or Cmd with T, W, L, R, F, P, D, N, K, S, U, Tab; F5, F6, F11,
+ * F12; Alt with Left or Right; Backspace; and plain Space, which scrolls.
+ * Any Ctrl, Meta or Alt chord is rejected by the sync test. Plain Space is
+ * allowed in exactly one scope; see SPACE_EXCEPTION_SCOPE.
  */
-export const FORBIDDEN_KEYS: readonly string[] = [' ', 'Backspace', 'F5', 'F6', 'F11', 'F12'];
+export const FORBIDDEN_KEYS: readonly string[] = ['Space', 'Backspace', 'F5', 'F6', 'F11', 'F12'];
 
 /** Bindings that apply on one page: the global ones plus the page's own scope. */
 export function bindingsFor(scope: KeyScope): readonly KeyBinding[] {
@@ -143,3 +200,10 @@ export function keyLabel(key: string): string {
       return key;
   }
 }
+
+/**
+ * The one scope where plain Space may be bound: toggling a file or hunk row
+ * in the staging view. keys.js acts on Space only while a list row has focus,
+ * and leaves it to the browser (scrolling) everywhere else.
+ */
+export const SPACE_EXCEPTION_SCOPE: KeyScope = 'changes';

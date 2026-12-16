@@ -105,6 +105,73 @@
     return true;
   }
 
+  // Space toggles a file row's checkbox, and only while that row has focus.
+  // Anywhere else this returns false and the browser keeps its own Space.
+  function toggleListRow(event) {
+    var target = event.target;
+    if (!(target instanceof Element) || !target.matches('[data-list-item]')) {
+      return false;
+    }
+    var row = target.closest('.file-row');
+    var check = row ? row.querySelector('.check') : null;
+    if (!check) {
+      return false;
+    }
+    check.click();
+    return true;
+  }
+
+  // Stages everything, or unstages everything when nothing is left unstaged.
+  function toggleAllStaged() {
+    var stage = document.querySelector('[data-write="stage-all"]');
+    var unstage = document.querySelector('[data-write="unstage-all"]');
+    if (!stage || !unstage) {
+      return false;
+    }
+    var counts = Array.prototype.slice.call(document.querySelectorAll('.seg-item'));
+    var unstaged = counts.find((item) => /^Unstaged \d+$/.test(item.textContent.trim()));
+    var remaining = unstaged ? Number(unstaged.textContent.trim().split(' ')[1]) : 1;
+    (remaining === 0 ? unstage : stage).click();
+    return true;
+  }
+
+  // Discards the hunk that has focus, or else the selected file. Both ask first.
+  function discardFocused() {
+    var active = document.activeElement;
+    var block = active?.closest?.('.hunk-block') ?? null;
+    var target = block
+      ? block.querySelector('[data-write="discard-hunks"]')
+      : document.querySelector('[data-write="discard-paths"]');
+    if (!target) {
+      return false;
+    }
+    target.click();
+    return true;
+  }
+
+  // Opens the composer for HEAD in amend or reword mode. Only repositories that take writes have one.
+  function openComposer(mode) {
+    var match = /^\/repos\/[^/]+/.exec(window.location.pathname);
+    if (!match || !document.querySelector('a[href$="/commit"]')) {
+      return false;
+    }
+    window.location.assign(`${match[0]}/commit?mode=${mode}`);
+    return true;
+  }
+
+  // Undoes the last operation of this repository, through the write client.
+  function undoLast() {
+    if (!window.lazyfagWrites || !document.querySelector('a[href$="/commit"]')) {
+      return false;
+    }
+    var match = /^\/repos\/([^/]+)\//.exec(window.location.pathname);
+    if (!match) {
+      return false;
+    }
+    window.lazyfagWrites.undoLast(decodeURIComponent(match[1]));
+    return true;
+  }
+
   // Keeps Tab and Shift+Tab inside the open help panel. A native modal dialog
   // does not wrap focus by itself in every browser.
   function trapTab(event) {
@@ -132,7 +199,7 @@
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
-    var key = event.key;
+    var key = event.key === ' ' ? 'Space' : event.key;
     var typing = isTextField(event.target);
     var filter = document.getElementById('filter');
 
@@ -199,6 +266,34 @@
       }
     } else if (key === 'p') {
       if (moveHunk(-1)) {
+        event.preventDefault();
+      }
+    } else if (key === 'Space') {
+      if (toggleListRow(event)) {
+        event.preventDefault();
+      }
+    } else if (key === 'a') {
+      if (toggleAllStaged()) {
+        event.preventDefault();
+      }
+    } else if (key === 'd') {
+      if (discardFocused()) {
+        event.preventDefault();
+      }
+    } else if (key === 'c') {
+      if (clickFromAnchor('a.btn-primary[href$="/commit"]')) {
+        event.preventDefault();
+      }
+    } else if (key === 'A') {
+      if (openComposer('amend')) {
+        event.preventDefault();
+      }
+    } else if (key === 'r') {
+      if (openComposer('reword')) {
+        event.preventDefault();
+      }
+    } else if (key === 'z') {
+      if (undoLast()) {
         event.preventDefault();
       }
     }

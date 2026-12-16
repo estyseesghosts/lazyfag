@@ -28,10 +28,24 @@ Scope: Dashboard.
 
 Scope: Repository window.
 
-| Keys | Action                                    | Reference           |
-| ---- | ----------------------------------------- | ------------------- |
-| `[`  | Show the previous view in the source list | lazygit PrevTab "[" |
-| `]`  | Show the next view in the source list     | lazygit NextTab "]" |
+| Keys | Action                                         | Reference                         |
+| ---- | ---------------------------------------------- | --------------------------------- |
+| `[`  | Show the previous view in the source list      | lazygit PrevTab "["               |
+| `]`  | Show the next view in the source list          | lazygit NextTab "]"               |
+| `c`  | Open the commit message for the staged changes | lazygit Files CommitChanges "c"   |
+| `A`  | Open the message of HEAD to amend it           | lazygit Files AmendLastCommit "A" |
+| `r`  | Open the message of HEAD to reword it          | lazygit Commits RenameCommit "r"  |
+| `z`  | Undo the last operation of this repository     | lazygit Universal Undo "z"        |
+
+## Changes keys
+
+Scope: Changes.
+
+| Keys    | Action                                                  | Reference                          |
+| ------- | ------------------------------------------------------- | ---------------------------------- |
+| `Space` | Stage or unstage the focused file or hunk               | lazygit Universal Select "<space>" |
+| `a`     | Stage all changes, or unstage them when all are staged  | lazygit Files ToggleStagedAll "a"  |
+| `d`     | Discard the focused hunk, or the file, after confirming | lazygit Universal Remove "d"       |
 
 ## Log keys
 

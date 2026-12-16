@@ -343,6 +343,6 @@
     }
   }
 
-  window.lazyfagWrites = { operation, undo, perform, WriteError };
+  window.lazyfagWrites = { operation, undo, undoLast, perform, WriteError };
   start();
 })();

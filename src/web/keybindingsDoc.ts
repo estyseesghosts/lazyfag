@@ -15,6 +15,7 @@ const HEADINGS: Readonly<Record<KeyScope, string>> = {
   window: 'Repository window keys',
   log: 'Log keys',
   diff: 'Diff keys',
+  changes: 'Changes keys',
 };
 
 function keysCell(binding: KeyBinding): string {

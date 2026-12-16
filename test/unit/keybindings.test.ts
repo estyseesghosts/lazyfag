@@ -2,7 +2,12 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FORBIDDEN_KEYS, KEY_BINDINGS, type KeyBinding } from '../../src/web/keybindings.ts';
+import {
+  FORBIDDEN_KEYS,
+  KEY_BINDINGS,
+  type KeyBinding,
+  SPACE_EXCEPTION_SCOPE,
+} from '../../src/web/keybindings.ts';
 import { renderKeybindingsMarkdown } from '../../src/web/keybindingsDoc.ts';
 
 const ROOT = join(import.meta.dir, '..', '..');
@@ -24,9 +29,13 @@ function escapeRegex(text: string): string {
 }
 
 describe('keybinding table', () => {
-  test('no binding uses a key the browser or host reserves', () => {
+  test('no binding uses a key the browser or host reserves, except plain Space in its one scope', () => {
     for (const binding of KEY_BINDINGS) {
       for (const key of binding.keys) {
+        if (key === 'Space') {
+          expect(binding.scope).toBe(SPACE_EXCEPTION_SCOPE);
+          continue;
+        }
         expect(FORBIDDEN_KEYS).not.toContain(key);
         const lower = key.toLowerCase();
         for (const chord of BROWSER_CHORDS) {
