@@ -261,7 +261,7 @@ function childEnvironment(): Record<string, string> {
     GIT_ASKPASS: '/bin/false',
     SSH_ASKPASS: '/bin/false',
     GIT_SSH_COMMAND: '/bin/false',
-    JJ_EDITOR: 'true',
+    JJ_EDITOR: 'false',
     JJ_PAGER: 'cat',
   };
   const path = process.env.PATH;
@@ -520,6 +520,89 @@ export async function runGitWrite(
   // Run inside the worktree, so relative paths in git apply resolve against it.
   const cwd = target.worktreePath === null ? {} : { cwd: target.worktreePath };
   return spawnCommand(argv, { ...cwd, ...options });
+}
+
+/**
+ * Write allowlist for jj, separate from the read allowlist. Only the jj write
+ * gateway in src/writes may call runJjWrite. Writes never pass
+ * --ignore-working-copy, so every write snapshots the working copy first.
+ * `status` is on the list only to snapshot, and changes no revision or ref.
+ */
+const JJ_WRITE_SUBCOMMANDS: ReadonlySet<string> = new Set([
+  'abandon',
+  'bookmark',
+  'commit',
+  'describe',
+  'duplicate',
+  'new',
+  'op',
+  'rebase',
+  'restore',
+  'split',
+  'squash',
+  'status',
+  'workspace',
+]);
+
+/** Flags no jj write may pass: they skip immutability, open editors or prompt. */
+const FORBIDDEN_JJ_WRITE_FLAGS: ReadonlySet<string> = new Set([
+  '--ignore-immutable',
+  '--config',
+  '--interactive',
+  '-i',
+  '--tool',
+  '--ignore-working-copy',
+  '--repository',
+  '-R',
+  '--editor',
+  '--no-integrate-operation',
+]);
+
+/** Subcommand forms jj writes may take. Anything else is refused before spawning. */
+const JJ_WRITE_FORMS: Readonly<Record<string, readonly string[]>> = {
+  bookmark: ['create', 'set', 'move', 'delete'],
+  op: ['restore'],
+  workspace: ['add', 'forget'],
+};
+
+function assertJjWriteAllowed(args: readonly string[]): void {
+  const subcommand = args[0];
+  if (subcommand === undefined || !JJ_WRITE_SUBCOMMANDS.has(subcommand)) {
+    throw new ReadOnlyViolation(`jj ${subcommand ?? ''} is not allowed in write mode`);
+  }
+  const forms = JJ_WRITE_FORMS[subcommand];
+  if (forms !== undefined && !forms.includes(args[1] ?? '')) {
+    throw new ReadOnlyViolation(`jj ${subcommand} ${args[1] ?? ''} is not allowed in write mode`);
+  }
+  const offender = args.find(
+    (arg) =>
+      FORBIDDEN_JJ_WRITE_FLAGS.has(arg) ||
+      arg.startsWith('--ignore-immutable=') ||
+      arg.startsWith('--allow-') ||
+      arg.startsWith('--config=') ||
+      arg.startsWith('--tool=') ||
+      arg.startsWith('--editor='),
+  );
+  if (offender !== undefined) {
+    throw new ReadOnlyViolation(`jj: "${offender}" is not allowed in write mode`);
+  }
+  if (args.includes('--no-edit') && subcommand !== 'new') {
+    throw new ReadOnlyViolation(`jj ${subcommand}: --no-edit is only allowed for new`);
+  }
+}
+
+/**
+ * Runs an allowlisted jj write against one workspace. Callers must be the
+ * write gateway; this is the only path that can change jj repository state.
+ */
+export async function runJjWrite(
+  workspacePath: string,
+  args: readonly string[],
+  options: CommandOptions = {},
+): Promise<CommandResult> {
+  assertJjWriteAllowed(args);
+  const argv: string[] = ['jj', '--no-pager', '--color=never', '-R', workspacePath, ...args];
+  return spawnCommand(argv, { cwd: workspacePath, ...options });
 }
 
 /**
