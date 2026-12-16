@@ -107,9 +107,14 @@ export function isJjKind(kind: unknown): boolean {
   return typeof kind === 'string' && kind.startsWith('jj-');
 }
 
-/** Operations that are destructive: the red sheet, and a token. */
+/**
+ * Operations that are destructive: the red sheet, and a token. Restoring paths
+ * drops the edits in @ for those paths, the same loss as git's discard, so it
+ * is destructive even though the operation log can bring the edits back.
+ */
 export function isJjDestructive(descriptor: JjOperationDescriptor): boolean {
   switch (descriptor.kind) {
+    case 'jj-restore':
     case 'jj-abandon':
     case 'jj-bookmark-delete':
     case 'jj-workspace-forget':

@@ -304,6 +304,7 @@ const CASES: readonly Case[] = [
       expect(await readFile(join(env.path, 'b.txt'), 'utf8')).toBe('b\n');
     },
     kind: 'jj-restore',
+    confirm: true,
   },
   {
     name: 'abandon removes a change, its descendants move, and its bookmark moves to the parent',
@@ -622,6 +623,93 @@ describe('jj write refusals', () => {
         RefusedOperation,
       );
       expect(await changeOf(env.path, ids.second)).toBe(ids.second);
+    } finally {
+      await rm(env.root, { recursive: true, force: true });
+    }
+  });
+
+  test('restore by path without its token only returns a red preview, and changes nothing', async () => {
+    const env = await makeEnv(JJ_PLAIN);
+    try {
+      const ids = await resolveIds(env.path);
+      await Bun.write(join(env.path, 'b.txt'), 'changed\n');
+      const operation = await currentOperation(env.path);
+      const descriptor = parseJjDescriptor({
+        kind: 'jj-restore',
+        expectedOp: operation,
+        from: ids.second,
+        paths: ['b.txt'],
+      });
+      const outcome = await env.gateway.executeJj(env.repo, descriptor, undefined);
+      expect(outcome.status).toBe('confirm');
+      if (outcome.status !== 'confirm') {
+        return;
+      }
+      expect(outcome.preview.destructive).toBe(true);
+      expect(outcome.preview.commands).toEqual([`jj restore --from ${ids.second} b.txt`]);
+      expect(outcome.preview.affected).toEqual(['b.txt']);
+      expect(await readFile(join(env.path, 'b.txt'), 'utf8')).toBe('changed\n');
+    } finally {
+      await rm(env.root, { recursive: true, force: true });
+    }
+  });
+
+  test('restore with a token that was never issued is refused, and the file keeps its edit', async () => {
+    const env = await makeEnv(JJ_PLAIN);
+    try {
+      const ids = await resolveIds(env.path);
+      await Bun.write(join(env.path, 'b.txt'), 'changed\n');
+      const operation = await currentOperation(env.path);
+      const descriptor = parseJjDescriptor({
+        kind: 'jj-restore',
+        expectedOp: operation,
+        from: ids.second,
+        paths: ['b.txt'],
+      });
+      await expectRejects(
+        () => env.gateway.executeJj(env.repo, descriptor, 'never-issued-token'),
+        RefusedOperation,
+      );
+      expect(await readFile(join(env.path, 'b.txt'), 'utf8')).toBe('changed\n');
+    } finally {
+      await rm(env.root, { recursive: true, force: true });
+    }
+  });
+
+  test('a restore token is spent by its first use, even a mismatched one, so it cannot confirm the restore later', async () => {
+    const env = await makeEnv(JJ_PLAIN);
+    try {
+      const ids = await resolveIds(env.path);
+      await Bun.write(join(env.path, 'b.txt'), 'changed\n');
+      const operation = await currentOperation(env.path);
+      const restore = parseJjDescriptor({
+        kind: 'jj-restore',
+        expectedOp: operation,
+        from: ids.second,
+        paths: ['b.txt'],
+      });
+      const issued = await env.gateway.executeJj(env.repo, restore, undefined);
+      expect(issued.status).toBe('confirm');
+      if (issued.status !== 'confirm') {
+        return;
+      }
+      // The same operation with a different path: its fingerprint does not match, so it is refused.
+      const other = parseJjDescriptor({
+        kind: 'jj-restore',
+        expectedOp: operation,
+        from: ids.second,
+        paths: ['c.txt'],
+      });
+      await expectRejects(
+        () => env.gateway.executeJj(env.repo, other, issued.token),
+        RefusedOperation,
+      );
+      // The token is gone now, so the correct restore cannot use it either.
+      await expectRejects(
+        () => env.gateway.executeJj(env.repo, restore, issued.token),
+        RefusedOperation,
+      );
+      expect(await readFile(join(env.path, 'b.txt'), 'utf8')).toBe('changed\n');
     } finally {
       await rm(env.root, { recursive: true, force: true });
     }
