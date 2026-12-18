@@ -1129,6 +1129,34 @@ a:hover {
   color: var(--selection-ink);
 }
 
+/* The gradient takes every descendant with it: links, muted and dim words, badges
+   and the graph carry their own colours, which read pink-on-pink if left alone. */
+.table tbody tr.is-selected td .badge {
+  border-color: var(--selection-ink);
+}
+
+.table tbody tr.is-selected td a,
+.table tbody tr.is-selected td .badge,
+.table tbody tr.is-selected td .dim,
+.table tbody tr.is-selected td .muted,
+.file-row.is-selected .file-link,
+.file-row.is-selected .file-state,
+.file-row.is-selected .path {
+  color: var(--selection-ink);
+}
+
+.table tbody tr.is-selected .graph .lane {
+  stroke: var(--selection-ink);
+}
+
+.table tbody tr.is-selected .graph .node {
+  fill: var(--selection-ink);
+}
+
+.file-row.is-selected .check {
+  border-color: var(--selection-ink);
+}
+
 .grow-field {
   flex: 1;
   min-width: 0;
