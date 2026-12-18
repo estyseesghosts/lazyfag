@@ -6,7 +6,7 @@
  */
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join, relative } from 'node:path';
-import { ME, OTHER } from './build.ts';
+import { configureGitIdentity, ME, OTHER } from './build.ts';
 
 /** Absolute path of the write fixture and the file that holds two hunks. */
 export interface WriteFixture {
@@ -50,6 +50,7 @@ export async function buildWriteFixture(root: string): Promise<WriteFixture> {
   const repo = join(root, 'write-repo');
   await mkdir(repo, { recursive: true });
   await git(repo, ['init', '--quiet', '--initial-branch=main']);
+  await configureGitIdentity(repo);
   const identity = {
     GIT_AUTHOR_NAME: ME.name,
     GIT_AUTHOR_EMAIL: ME.email,

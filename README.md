@@ -1,5 +1,7 @@
 # lazyfag
 
+![lazyfag](lazyfag.webp)
+
 A local dashboard and manager for every git and jj repository under one directory.
 It scans a root (default `~/workdir`), groups related repositories, shows their
 state, and tells you which work is yours.

@@ -89,26 +89,30 @@ describe('keybinding table', () => {
     }
   });
 
-  test("every lazyjj log-tab key cited in the table matches lazyjj's own defaults", () => {
-    // lazyjj writes shift+d for D, so a capital letter is compared as shift plus its lower-case letter.
-    const toLazyjj = (key: string): string =>
-      key.length === 1 && key >= 'A' && key <= 'Z' ? `shift+${key.toLowerCase()}` : key;
-    const lazyjjDoc = readFileSync(LAZYJJ_KEYBINDINGS, 'utf8');
-    const logTab = lazyjjDoc.slice(lazyjjDoc.indexOf('[lazyjj.keybinds.log_tab]'));
-    let checked = 0;
-    for (const binding of KEY_BINDINGS) {
-      const cited = /lazyjj log tab ([\w-]+) "([^"]*)"/.exec(binding.reference);
-      if (cited === null) {
-        continue;
+  const lazyjjAvailable = existsSync(LAZYJJ_KEYBINDINGS);
+  test.skipIf(!lazyjjAvailable)(
+    "every lazyjj log-tab key cited in the table matches lazyjj's own defaults",
+    () => {
+      // lazyjj writes shift+d for D, so a capital letter is compared as shift plus its lower-case letter.
+      const toLazyjj = (key: string): string =>
+        key.length === 1 && key >= 'A' && key <= 'Z' ? `shift+${key.toLowerCase()}` : key;
+      const lazyjjDoc = readFileSync(LAZYJJ_KEYBINDINGS, 'utf8');
+      const logTab = lazyjjDoc.slice(lazyjjDoc.indexOf('[lazyjj.keybinds.log_tab]'));
+      let checked = 0;
+      for (const binding of KEY_BINDINGS) {
+        const cited = /lazyjj log tab ([\w-]+) "([^"]*)"/.exec(binding.reference);
+        if (cited === null) {
+          continue;
+        }
+        const [, name = '', key = ''] = cited;
+        expect(binding.keys).toContain(key);
+        const match = new RegExp(`^${escapeRegex(name)} = "([^"]*)"`, 'm').exec(logTab);
+        expect(match?.[1]).toBe(toLazyjj(key));
+        checked += 1;
       }
-      const [, name = '', key = ''] = cited;
-      expect(binding.keys).toContain(key);
-      const match = new RegExp(`^${escapeRegex(name)} = "([^"]*)"`, 'm').exec(logTab);
-      expect(match?.[1]).toBe(toLazyjj(key));
-      checked += 1;
-    }
-    expect(checked).toBeGreaterThan(0);
-  });
+      expect(checked).toBeGreaterThan(0);
+    },
+  );
 
   test('every key in the table is handled by keys.js', () => {
     for (const binding of KEY_BINDINGS) {

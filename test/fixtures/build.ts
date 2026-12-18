@@ -64,6 +64,12 @@ async function gitCommit(
   });
 }
 
+/** Sets a repository-local git identity so tests never depend on the machine's global config. */
+export async function configureGitIdentity(repo: string): Promise<void> {
+  await run(['git', 'config', 'user.name', ME.name], repo);
+  await run(['git', 'config', 'user.email', ME.email], repo);
+}
+
 async function jjCommit(
   repo: string,
   file: string,
@@ -87,6 +93,7 @@ export async function buildFixtures(root: string): Promise<FixtureLayout> {
   await mkdir(root, { recursive: true });
   const alphaGit = join(root, 'alpha-git');
   await run(['git', 'init', '--quiet', '--initial-branch=main', alphaGit], root);
+  await configureGitIdentity(alphaGit);
   await gitCommit(alphaGit, 'one.txt', 'first', ME);
   await gitCommit(alphaGit, 'two.txt', 'second', ME);
   await gitCommit(alphaGit, 'three.txt', 'third', OTHER);
@@ -108,13 +115,16 @@ export async function buildFixtures(root: string): Promise<FixtureLayout> {
 
   const deltaOuter = join(root, 'delta-outer');
   await run(['git', 'init', '--quiet', '--initial-branch=main', deltaOuter], root);
+  await configureGitIdentity(deltaOuter);
   await gitCommit(deltaOuter, 'outer.txt', 'outer', ME);
   const deltaInner = join(deltaOuter, 'inner');
   await run(['git', 'init', '--quiet', '--initial-branch=main', deltaInner], root);
+  await configureGitIdentity(deltaInner);
   await gitCommit(deltaInner, 'inner.txt', 'inner', ME);
 
   const epsilonMain = join(root, 'epsilon-main');
   await run(['git', 'init', '--quiet', '--initial-branch=main', epsilonMain], root);
+  await configureGitIdentity(epsilonMain);
   await gitCommit(epsilonMain, 'main.txt', 'main', ME);
   const epsilonLinked = join(root, 'epsilon-linked');
   await run(['git', 'worktree', 'add', '--quiet', '-b', 'topic', epsilonLinked], epsilonMain);
