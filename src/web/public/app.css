@@ -254,6 +254,27 @@ a:hover {
   white-space: nowrap;
 }
 
+/* A column header button inherits the header's mono ink. Only the sorted column shows an arrow. */
+.sort-btn {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: inherit;
+}
+
+.sort-btn:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.sort-arrow {
+  color: var(--ink);
+  font-size: 9px;
+}
+
 .table td {
   height: 26px;
   padding: 0 8px;

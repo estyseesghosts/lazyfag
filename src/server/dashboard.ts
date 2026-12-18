@@ -52,6 +52,46 @@ function countsFor(rows: readonly RepoRow[]): SourceCounts {
   return { all: rows.length, verdicts, git: rows.length - jj, jj };
 }
 
+/**
+ * The default order: most recent of my commits first, repositories with no
+ * commit of mine last, ties by id. A related row travels with its parent, so
+ * the units are sorted and each unit keeps its rows in discovery order. A
+ * related row whose parent a filter removed is a unit of its own.
+ */
+function defaultOrder(rows: readonly RepoRow[]): RepoRow[] {
+  const parentIds = new Set(rows.filter((row) => row.depth === 0).map((row) => row.repo.id));
+  const units = new Map<string, RepoRow[]>();
+  const ordered: RepoRow[][] = [];
+  for (const row of rows) {
+    const parentId = row.parentId !== null && parentIds.has(row.parentId) ? row.parentId : null;
+    const unit = parentId === null ? undefined : units.get(parentId);
+    if (unit === undefined) {
+      const fresh = [row];
+      ordered.push(fresh);
+      if (parentId === null) {
+        units.set(row.repo.id, fresh);
+      }
+    } else {
+      unit.push(row);
+    }
+  }
+  ordered.sort((left, right) => {
+    const a = left[0]?.cells.sort.activity ?? null;
+    const b = right[0]?.cells.sort.activity ?? null;
+    if (a === null && b === null) {
+      return (left[0]?.repo.id ?? '').localeCompare(right[0]?.repo.id ?? '');
+    }
+    if (a === null) {
+      return 1;
+    }
+    if (b === null) {
+      return -1;
+    }
+    return b - a || (left[0]?.repo.id ?? '').localeCompare(right[0]?.repo.id ?? '');
+  });
+  return ordered.flat();
+}
+
 /** The dashboard for one request: every repository, counted, then filtered for display. */
 export function dashboardModel(state: AppState, filter: DashboardFilter, nowMs: number): HomeModel {
   const cellsById = new Map(allRepoCells(state, nowMs).map((cells) => [cells.repoId, cells]));
@@ -76,7 +116,7 @@ export function dashboardModel(state: AppState, filter: DashboardFilter, nowMs: 
       addRow(child, 1, group.root.id, 0);
     }
   }
-  const rows = everyRow.filter((row) => matches(row.repo, row.ownership, filter));
+  const rows = defaultOrder(everyRow.filter((row) => matches(row.repo, row.ownership, filter)));
   return {
     root: state.config.root,
     rows,

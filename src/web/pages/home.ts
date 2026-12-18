@@ -182,6 +182,12 @@ function disclosureControl(row: RepoRow): RawHtml {
   return html`<button type="button" class="disclosure" data-disclosure="${row.repo.id}" aria-expanded="false" aria-label="Related repositories"></button>`;
 }
 
+/** The sort keys carried on a row element, for dashboard.js to order by. Missing keys are omitted. */
+function sortAttributes(row: RepoRow): RawHtml {
+  const { sort } = row.cells;
+  return html` data-sort-repository="${sort.repository}"${sort.remote === null ? '' : html` data-sort-remote="${sort.remote}"`}${sort.ownership === null ? '' : html` data-sort-ownership="${sort.ownership}"`}${sort.size === null ? '' : html` data-sort-size="${sort.size}"`}${sort.build === null ? '' : html` data-sort-build="${sort.build}"`}${sort.activity === null ? '' : html` data-sort-activity="${sort.activity}"`}`;
+}
+
 function repoRow(row: RepoRow, hidden: boolean): RawHtml {
   const path = row.repo.worktreePath ?? row.repo.gitDir;
   const lead =
@@ -191,7 +197,7 @@ function repoRow(row: RepoRow, hidden: boolean): RawHtml {
   const count =
     row.childCount > 0 ? html`<span class="child-count">${row.childCount} related</span>` : '';
   const parent = row.parentId === null ? '' : html` data-parent="${row.parentId}"`;
-  return html`<tr data-repo="${row.repo.id}"${parent}${hidden ? raw(' hidden') : ''}>
+  return html`<tr data-repo="${row.repo.id}"${parent}${sortAttributes(row)}${hidden ? raw(' hidden') : ''}>
     <td class="repo-cell is-primary">
       <div class="repo-name">${lead}<a data-list-item href="${repoHref(row.repo.id)}" title="${row.repo.id}">${row.repo.id}</a> ${kindBadges(row.repo)}${count}</div>
       <div class="path" title="${path}">${path}</div>
@@ -238,6 +244,18 @@ function warningsSection(warnings: readonly string[]): RawHtml {
   </section>`;
 }
 
+/**
+ * A sortable column header. The button cycles descending, ascending, then
+ * back to the default (activity, most recent first) on the third click;
+ * dashboard.js owns the cycle. Activity starts marked descending.
+ */
+function sortHeader(key: string, label: string, numeric: boolean, current: boolean): RawHtml {
+  const cls = numeric ? ' class="is-num"' : '';
+  const sorted = current ? html` aria-sort="descending"` : '';
+  const arrow = current ? '▼' : '';
+  return html`<th scope="col"${raw(cls)} data-sort-key="${key}"${sorted}><button type="button" class="sort-btn" data-sort="${key}">${label} <span class="sort-arrow" aria-hidden="true">${arrow}</span></button></th>`;
+}
+
 function table(model: HomeModel): RawHtml {
   if (model.rows.length === 0) {
     return html`<p class="empty">No repositories match. <a href="/">Show all</a>.</p>`;
@@ -247,12 +265,12 @@ function table(model: HomeModel): RawHtml {
   return html`<table class="table">
     <thead>
       <tr>
-        <th scope="col">Repository</th>
-        <th scope="col">Remote</th>
-        <th scope="col">Ownership</th>
-        <th scope="col" class="is-num">Size</th>
-        <th scope="col">Build dirs</th>
-        <th scope="col">Activity</th>
+        ${sortHeader('repository', 'Repository', false, false)}
+        ${sortHeader('remote', 'Remote', false, false)}
+        ${sortHeader('ownership', 'Ownership', false, false)}
+        ${sortHeader('size', 'Size', true, false)}
+        ${sortHeader('build', 'Build dirs', false, false)}
+        ${sortHeader('activity', 'Activity', false, true)}
       </tr>
     </thead>
     <tbody>${model.rows.map((row) => repoRow(row, row.parentId !== null && parents.has(row.parentId)))}</tbody>

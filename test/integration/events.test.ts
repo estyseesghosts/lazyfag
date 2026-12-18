@@ -71,11 +71,12 @@ describe('dashboard figures and event stream', () => {
 
   test('the dashboard renders size, build and activity cells per repository', async () => {
     const body = await (await handleRequest(request('/'), state)).text();
-    expect(body).toContain('<tr data-repo="alpha-git">');
+    expect(body).toContain('<tr data-repo="alpha-git" data-sort-repository="alpha-git"');
     expect(body).toContain('data-cell="size"');
     expect(body).toContain('data-cell="build"');
     expect(body).toContain('data-cell="activity"');
-    expect(body).toContain('<th scope="col" class="is-num">Size</th>');
+    expect(body).toContain('data-sort="size"');
+    expect(body).toContain('data-sort-activity');
     expect(body).toContain('<script src="/assets/dashboard.js" defer></script>');
   });
 

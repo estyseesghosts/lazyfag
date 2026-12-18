@@ -4,18 +4,66 @@
  * reads "not scanned", so an empty cell never looks like zero.
  */
 import type { BuildFolderRecord, RepoActivity, RepoSizes } from '../domain/monitoring.ts';
+import type { Ownership } from '../domain/ownership.ts';
 import type { Repo } from '../domain/repo.ts';
 import { formatAge, formatBytes } from './format.ts';
 
 /** The text shown while a figure has not been measured yet. */
 export const NOT_SCANNED = 'not scanned';
 
-/** Cell text for one repository row. */
+/**
+ * Sort keys for one repository row, one per dashboard column. Ownership is
+ * my share of the counted commits, between 0 and 1. A missing figure (no
+ * remote, nothing scanned yet, no commit of mine) is null and sorts last in
+ * either direction, so the unknown never masquerades as the smallest.
+ */
+export interface RepoSortKeys {
+  readonly repository: string;
+  readonly remote: string | null;
+  readonly ownership: number | null;
+  readonly size: number | null;
+  readonly build: number | null;
+  readonly activity: number | null;
+}
+
+/** Cell text for one repository row, with the keys its columns sort by. */
 export interface RepoCells {
   readonly repoId: string;
   readonly size: string;
   readonly build: string;
   readonly activity: string;
+  readonly sort: RepoSortKeys;
+}
+
+/** The sort keys for one row, from the same figures the cell text is formatted from. */
+export function sortKeysFor(
+  repo: Repo,
+  ownership: Ownership,
+  sizes: RepoSizes | null,
+  activity: RepoActivity | null,
+  folders: readonly BuildFolderRecord[],
+  searched: boolean,
+): RepoSortKeys {
+  const counted = ownership.mineCommits + ownership.otherCommits;
+  const remotes = repo.remotes
+    .map((remote) =>
+      remote.owner !== null && remote.repo !== null
+        ? `${remote.owner}/${remote.repo}`
+        : remote.displayUrl,
+    )
+    .join(' ')
+    .toLowerCase();
+  return {
+    repository: repo.id.toLowerCase(),
+    remote: remotes === '' ? null : remotes,
+    ownership: counted > 0 ? ownership.mineCommits / counted : null,
+    size:
+      sizes === null
+        ? null
+        : (sizes.worktreeBytes ?? 0) + (sizes.gitBytes ?? 0) + (sizes.jjBytes ?? 0),
+    build: searched ? folders.reduce((sum, folder) => sum + folder.sizeBytes, 0) : null,
+    activity: activity?.lastMineCommitUnix ?? null,
+  };
 }
 
 /**
