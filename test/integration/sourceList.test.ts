@@ -56,7 +56,7 @@ describe('source list branches and remotes', () => {
     expect(sourceNav).toContain('<span>origin</span><span class="trail">estyseesghosts</span>');
     // Branch and remote rows are not links, so they never change the view.
     expect(sourceNav).not.toContain('href="/repos/alpha-git/status?branch');
-    expect(sourceNav.includes('<a class="source-link" href="/repos/alpha-git/refs"')).toBe(true);
+    expect(sourceNav.includes('<a class="source-row" href="/repos/alpha-git/refs"')).toBe(true);
   });
 
   test('the sections appear on every view, not only status', async () => {

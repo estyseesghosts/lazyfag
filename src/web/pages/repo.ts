@@ -1046,10 +1046,11 @@ export function renderRepoWindow(
   );
 }
 
-/** One entry of the source list, marked when it is the current view. */
+/** One entry of the source list, marked when it is the current view. It takes the source-row style the home filters and the read-only rows below it share. */
 function sourceLink(model: RepoWindowModel, view: RepoView): RawHtml {
   const current = view === model.view;
-  return html`<li><a class="source-link" href="${repoViewHref(model.repo.id, view)}"${current ? raw(' aria-current="page"') : ''}>${VIEW_LABELS[view]}</a></li>`;
+  const classes = current ? 'source-row is-current' : 'source-row';
+  return html`<li><a class="${classes}" href="${repoViewHref(model.repo.id, view)}"${current ? raw(' aria-current="page"') : ''}>${VIEW_LABELS[view]}</a></li>`;
 }
 
 /** Help panel scopes for a window: the view's own keys, on top of the window's keys. */
